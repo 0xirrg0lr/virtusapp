@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -54,9 +55,10 @@ export function Dialog({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  // Rendered at the top of the page, so a dialog opened from a full-page record still covers everything.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/30 p-4" role="presentation">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
       <div
@@ -75,7 +77,8 @@ export function Dialog({
         <div className="px-5 py-4">{children}</div>
         {footer && <div className="flex items-center justify-end gap-1 px-5 py-3 border-t border-[#E9ECEF]">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

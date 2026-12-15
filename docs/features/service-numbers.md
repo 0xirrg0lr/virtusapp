@@ -138,8 +138,8 @@ Set by hand per service: **Not Recog** (default) or **Recog** + Recog Date. Used
   with today's date (`syncRecordStatuses()`); back to Not Recog, the service follows its End Date again and
   the records go back to BAST (if it was pressed) or OnGoing.
 
-The Service Number window is the shared `ServiceWindow` component (Service Numbers page, and the pop-up
-on a record's General Info).
+The Service Number form is the shared `ServiceWindow` component (Service Numbers page, and opened from a
+record's General Info), shown as a full page like every record form.
 
 ## List page
 

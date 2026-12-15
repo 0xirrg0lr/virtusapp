@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Send, Trash2, X } from "lucide-react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Send, Trash2, X } from "lucide-react";
 import { Dialog, TextButton } from "@/components/Dialog";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
 import { useConfirm } from "@/components/ConfirmProvider";
-import { cn, formatDateTime, getInitials } from "@/lib/utils";
+import { SHELL_NAVIGATE_EVENT, ShellContext } from "@/components/shellContext";
+import { formatDateTime, getInitials } from "@/lib/utils";
 
 interface CommentRow {
   id: number;
@@ -28,10 +29,6 @@ interface RecordModalProps {
   entityId?: number | null;
   canDelete?: boolean;
   onDelete?: () => Promise<void> | void;
-  /** "wide" for records with grids inside (e.g. Activity History). */
-  size?: "default" | "wide";
-  /** "center" = centered window (default for every module); "right" = slide-in side panel. */
-  placement?: "right" | "center";
   /** Show the simple notes thread (modules without an Activity History). */
   showComments?: boolean;
   children: React.ReactNode;
@@ -46,8 +43,6 @@ export function RecordModal({
   entityId,
   canDelete,
   onDelete,
-  size = "default",
-  placement = "center",
   showComments = true,
   children,
 }: RecordModalProps) {
@@ -74,8 +69,26 @@ export function RecordModal({
       if (e.key === "Escape" && !e.defaultPrevented) requestClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // A sidebar link to this same page keeps the page mounted: close the record, as on a real page.
+    window.addEventListener(SHELL_NAVIGATE_EVENT, requestClose);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(SHELL_NAVIGATE_EVENT, requestClose);
+    };
   }, [open, requestClose]);
+
+  // The record covers the page: the page behind it doesn't scroll (and shows no second scrollbar).
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
+  }, [open]);
+
+  const { section } = useContext(ShellContext);
 
   // Any edit inside the drawer (except areas marked data-ignore-dirty) marks it dirty.
   const markDirty = (e: React.FormEvent) => {
@@ -172,32 +185,27 @@ export function RecordModal({
   };
 
   return (
-    <div
-      className={cn(
-        "fixed inset-0 z-50 flex bg-black/35 backdrop-blur-[1px]",
-        placement === "center" ? "items-center justify-center p-3 sm:p-6" : "items-center justify-end"
-      )}
-    >
-      <div className="fixed inset-0" onClick={requestClose} aria-hidden="true" />
+    // Full page in the content area, beside the sidebar and under the top bar, like the Corrective /
+    // Preventive record pages.
+    <div className="page-in fixed inset-x-0 bottom-0 top-14 lg:left-[var(--shell-left,0px)] z-[25] flex flex-col bg-[#EEF1F4] p-3 sm:p-4 transition-[left] duration-200">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn(
-          "relative z-10 w-full bg-white shadow-2xl flex flex-col",
-          placement === "center"
-            ? "dialog-in max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)] border border-[#D9DEE3] rounded-lg overflow-hidden"
-            : "drawer-in h-full border-l border-[#D9DEE3] rounded-l-lg overflow-hidden",
-          size === "wide" ? "max-w-4xl" : placement === "center" ? "max-w-2xl" : "max-w-xl"
-        )}
+        className="flex-1 min-h-0 flex flex-col bg-white border border-[#D9DEE3] rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-5 bg-[#EEF1F4] border-b border-[#D9DEE3] flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            {subtitle && (
-              <div className="font-mono text-[11px] text-[#6B7280] mb-1">{subtitle}</div>
-            )}
-            <h2 className="text-[18px] font-semibold text-[#2B3036] truncate">{title}</h2>
+        <div className="px-6 pt-4 pb-3 border-b border-[#E9ECEF] flex items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <button
+              type="button"
+              onClick={requestClose}
+              className="inline-flex items-center gap-1 text-[12.5px] text-[#1668AC] hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> {section ?? "Back"}
+            </button>
+            <h1 className="text-[18px] font-semibold text-[#2B3036] truncate">{title}</h1>
+            {subtitle && <div className="font-mono text-[12px] text-[#6B7280]">{subtitle}</div>}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {canDelete && onDelete && (

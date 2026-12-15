@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { NotificationBell } from "./NotificationBell";
+import { SHELL_NAVIGATE_EVENT, ShellContext } from "./shellContext";
 import { cn, getInitials } from "@/lib/utils";
 
 interface NavItem {
@@ -137,6 +138,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  /** The sidebar entry of this page: full-page records show it as their way back ("← Service Numbers"). */
+  const section = sections.flatMap((s) => s.items).find((item) => isActive(item.href))?.label ?? null;
+  /** A link was clicked: a record open on this page closes (the same page stays mounted). */
+  const announceNavigation = () => window.dispatchEvent(new Event(SHELL_NAVIGATE_EVENT));
 
   const renderNav = (compact: boolean) =>
     sections.map((section, si) => {
@@ -163,7 +168,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   title={compact ? item.label : undefined}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={() => {
+                    setMobileOpen(false);
+                    announceNavigation();
+                  }}
                   className={cn(
                     "relative flex items-center gap-3 rounded-md text-[13.5px] transition-colors",
                     compact ? "justify-center h-10" : "px-3 py-2.5",
@@ -189,7 +197,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-[#0F172A]">
+    <ShellContext.Provider value={{ section }}>
+    <div
+      className="min-h-screen bg-[#F5F7FA] text-[#0F172A]"
+      // Where the content area starts on wide screens (full-page records sit beside the sidebar).
+      style={{ "--shell-left": collapsed ? "68px" : "248px" } as React.CSSProperties}
+    >
       {/* Top bar */}
       <header className="fixed top-0 inset-x-0 z-30 h-14 bg-white text-[#2B3036] border-b border-[#D9DEE3] flex items-center justify-between pl-3 pr-3 sm:pr-5">
         <div className="flex items-center gap-3 min-w-0">
@@ -200,7 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <Link href="/" className="flex items-center min-w-0" aria-label="Virtus home">
+          <Link href="/" onClick={announceNavigation} className="flex items-center min-w-0" aria-label="Virtus home">
             <Image
               src="/images/virtus-logo-full.png"
               alt="Virtus — a member of CTI Group"
@@ -214,12 +227,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex items-center gap-1 sm:gap-2">
           {can("events:read") && (
-            <Link href="/events" title="Event schedule" className="hidden sm:flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
+            <Link href="/events" onClick={announceNavigation} title="Event schedule" className="hidden sm:flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
               <CalendarDays className="w-5 h-5" />
             </Link>
           )}
           {can("users:read") && (
-            <Link href="/team" title="User Management" className="hidden sm:flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
+            <Link href="/team" onClick={announceNavigation} title="User Management" className="hidden sm:flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
               <Users className="w-5 h-5" />
             </Link>
           )}
@@ -249,7 +262,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <div className="text-[13px] font-medium truncate">{user.name}</div>
                   <div className="text-[11.5px] text-[#64748B] truncate">{user.email}</div>
                 </div>
-                <Link href="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-[#F8FAFC]">
+                <Link
+                  href="/profile"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    announceNavigation();
+                  }}
+                  className="flex items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-[#F8FAFC]">
                   <UserCircle className="w-4 h-4 text-[#64748B]" /> Profile Settings
                 </Link>
                 <button
@@ -295,5 +314,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="min-w-0 flex flex-col min-h-[calc(100vh-3.5rem)]">{children}</main>
       </div>
     </div>
+    </ShellContext.Provider>
   );
 }

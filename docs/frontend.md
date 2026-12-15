@@ -22,9 +22,8 @@ Everything except the login page (which has its own design) uses slightly rounde
 | Shape | Tailwind | Examples |
 |---|---|---|
 | Controls | `rounded-md` (6 px) | inputs, selects, buttons, grid toolbar / pager buttons, notes and info boxes |
-| Panels | `rounded-lg` (8 px) | page sections, `DataGrid` (page variant), dashboard cards and KPI strip, settings / report cards, `RecordModal`, `Dialog`, menus, toasts |
+| Panels | `rounded-lg` (8 px) | page sections, `DataGrid` (page variant), dashboard cards and KPI strip, settings / report cards, full-page `RecordModal`, `Dialog`, menus, toasts |
 | Tabs | `rounded-t-md`, active indicator `rounded-t-full` | `GridTabs`, `RecordTabs` |
-| Drawer | `rounded-l-lg` | `RecordModal` drawer |
 
 Panels clip their content with `overflow-hidden` only where nothing inside is sticky or pops out: the record
 page sections, the CM report editor's main sections and non-flush `ChartCard`s (bar tooltips) are left
@@ -91,12 +90,21 @@ Soon / Expired / Closed), `RECORD_STATUS_TONE` (OnGoing / BAST / PO/Closed), `Se
 `stageRatio`, `Mono`.
 
 ### `RecordModal`
-Centered window (default) or right drawer for a record's form.
+A record opened from a list (new or existing) shows as a **full page**, like the Corrective / Preventive
+record pages: it fills the content area beside the sidebar and under the top bar (`fixed`, `top-14`,
+`lg:left-[var(--shell-left)]`, where `AppShell` sets `--shell-left` to the sidebar width, `z-[25]`: above
+the page and the sidebar, below the top bar and its menus). The page behind it doesn't scroll while it is
+open. The header has a back link named after the sidebar entry (`ShellContext`, e.g. "← Service Numbers"),
+the title and code, Delete and Close; the body scrolls with the form's Save bar sticky at its bottom.
 - `entityType` + `entityId` + `showComments` (default true) → comments thread below the form.
-- Tracks unsaved edits (any input inside, except `[data-ignore-dirty]`) and asks before closing; **Esc**
-  closes (top dialog only).
+- Tracks unsaved edits (any input inside, except `[data-ignore-dirty]`) and asks before closing; **Esc**,
+  the back link, Close, and a sidebar / top-bar link to the same page (`SHELL_NAVIGATE_EVENT` from
+  `AppShell`) all close it through that check.
 - `canDelete` / `onDelete` → delete button with confirmation.
-- `size="wide"` for records with grids (Activity History).
+
+Small prompts stay small: `Dialog` (confirmations, unsaved changes, Multisort, ticket count, Update Ticket,
+Go-Live, Decide, New target, New Note, session warning). `Dialog` renders into `document.body` (portal), so
+one opened from a full-page record still covers the whole screen.
 
 Implementations and POC pass `showComments={false}` and show `ActivityHistory` instead; the team member
 editor has neither; Pipeline and Customers use the comments thread.
@@ -120,7 +128,8 @@ the PDF renderer can always print it.
 The register / edit form of a Service Number in a `RecordModal`, with its own save logic
 (`POST /api/services` or `PATCH /api/services/:id`). Props: `open`, `service` (null = new),
 `suggestedNumber`, `onClose`, `onSaved`, `onDelete` (offered only when given). Used by the Service Numbers
-page and as the pop-up on a record's General Info, so both always show the same form.
+page and, opened from a record's General Info, as a full page over that record (closing it returns to the
+record), so both always show the same form.
 
 ### Records & history
 - `records/ActivityHistory.tsx`: timeline grid for an entity (`GET /api/activities`), add note, delete own note.
@@ -131,7 +140,7 @@ page and as the pop-up on a record's General Info, so both always show the same 
 |---|---|
 | `RecordPage` | Full page for one Corrective/Preventive record: header (with the record Status pill), `RecordTabs` (`General Info`, `CM k`/`Preventive k`, locked tabs greyed), `?tab=` in the URL, `?open=<item id>` jumps to that item's tab. |
 | `RecordTabs`, `LockedNotice` | Tab strip and the "locked until …" message. |
-| `GeneralInfo` | Read-only service info; the Service Number opens `ServiceWindow` as a pop-up (save → `onChanged` reloads the record); record **Status** and **Date**; the **BAST** button (top right; confirm → `POST …/records/:id/bast`, disabled once the record is not OnGoing); finished tickets with CM report download. |
+| `GeneralInfo` | Read-only service info; the Service Number opens `ServiceWindow` over the record (save → `onChanged` reloads the record); record **Status** and **Date**; the **BAST** button (top right; confirm → `POST …/records/:id/bast`, disabled once the record is not OnGoing); finished tickets with CM report download. |
 | `CorrectiveTicketPanel` | One CM tab: log form, ticket-count dialog, Update Ticket, Resolved (→ report page), Close/Reopen inline, delete, SLA countdown, `ActivityHistory`. Exports `correctiveTabs`, `reportPagePath`, `reportPdfPath`. |
 | `PreventiveVisitPanel` | One Preventive tab: visit form, checklist, Complete visit (warns about unticked steps, optional customer email), `ActivityHistory`. |
 | `CmReportEditor` | The CM report page (below). |

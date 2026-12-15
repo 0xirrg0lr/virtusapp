@@ -328,13 +328,13 @@ All amounts (service prices, deal values, targets) are stored and shown in **Rup
 
 ## Corrective & Preventive records
 
-Both menus list **one record per Service Number**; there is no New button — records come from Service Numbers. Opening a record shows a **full page** (no pop-up window) with tabs:
+Both menus list **one record per Service Number**; there is no New button — records come from Service Numbers. Opening a record shows a **full page** with tabs:
 
 ```
 General Info | CM 1 | CM 2 | CM 3 | CM 4        (Preventive 1 … N on a Preventive record)
 ```
 
-- **General Info** shows where the record comes from (information only, nothing to save): its Service Number, PID, customer, partner, product, PIC, Service Type, contract and status, the CM / PM price and amount, and progress. The **Service Number** opens as a pop-up on the same page, where it can be edited and saved. New tickets and visits go to the service's **PIC** by default. On a Corrective record it also lists the **finished tickets** (Resolved / Closed): **CM k** opens that tab, and **Download** gets its CM report PDF.
+- **General Info** shows where the record comes from (information only, nothing to save): its Service Number, PID, customer, partner, product, PIC, Service Type, contract and status, the CM / PM price and amount, and progress. The **Service Number** opens as a full page over the record, where it can be edited and saved; closing it returns to the record. New tickets and visits go to the service's **PIC** by default. On a Corrective record it also lists the **finished tickets** (Resolved / Closed): **CM k** opens that tab, and **Download** gets its CM report PDF.
 - **Status and Date** (under Progress): **OnGoing** while the contract runs, **BAST** once the **BAST** button (top right of General Info) is pressed, and **PO/Closed** when the Service Number is set to **Recog**. **Date** is the day the status last changed. BAST can be pressed once, from OnGoing only; the button is then disabled. The Corrective and Preventive lists show the same Status and Date.
 - **Tabs unlock in order:** CM *k* can be logged or edited only once CM *k-1* is **Resolved or Closed**; Preventive *k* only once Preventive *k-1* is **Completed**. Locked tabs are greyed out, and the API refuses edits and actions on them too. Reopening a ticket locks the tabs after it again until it is resolved.
 - Links (`/corrective/<id>?tab=2`) and the notification bell open the right tab.
@@ -377,7 +377,7 @@ General Info | CM 1 | CM 2 | CM 3 | CM 4        (Preventive 1 … N on a Prevent
 
 - **Implementations:** project type, phases Kickoff → Configuration → UAT / Staging, milestones (ticking them moves progress), and a **Blocker** field — saving a blocker emails the lead and managers. **Go-Live** finishes the project: handover notes required, progress 100%, milestones closed, optional customer email. Target go-live countdown with a reminder to the lead 7 days before and a one-time alert to lead + managers when it slips.
 - **POC:** success criteria, score, review date countdown (reminder 3 days before, alert when the review passes undecided). **Decide** records the outcome: **Success** (→ Approved, optional pipeline deal in Negotiation with the deal value in IDR), **Extend** (new review date, alerts re-armed) or **Drop**; optional customer email.
-- Both: Activity History, centered window. Finished records (live / decided) are not reopened.
+- Both: Activity History, record opened as a full page. Finished records (live / decided) are not reopened.
 
 ## Pipeline workflow
 
@@ -399,4 +399,5 @@ General Info | CM 1 | CM 2 | CM 3 | CM 4        (Preventive 1 … N on a Prevent
 
 - **Session timeout:** a Super Admin chooses in **Settings → Session** how long a browser may stay unused before it is signed out: 15 min, 30 min, 1, 2, 4 or 8 hours, or 1 day (default 1 hour). Clicks, typing and scrolling count as activity — in any tab of the browser, and in the CM report editor; data that refreshes by itself does not. One minute before, a window in the middle of the screen counts down with **Stay signed in** / **Sign out**. After the timeout the user lands on the sign-in page with a note why, and returns to the same page after signing in.
   The server enforces it too: the browser reports activity at most once a minute (`POST /api/auth/activity`), and a session unused for longer than the timeout is refused (`sessions.last_seen_at`). Sessions still end after 7 days at most.
-- **Confirmations** (delete, delete permanently, …) appear in a window in the middle of the screen, not the browser's own pop-up.
+- **Records open as full pages:** opening or creating a record in any list (customers, partners, service numbers, products, solutions, implementations, POC, pipeline, events, users, roles, teams) shows it as a full page beside the sidebar, like the Corrective / Preventive record pages, with a back link to the list (Esc also closes it, asking first if there are unsaved changes).
+- **Confirmations** (delete, delete permanently, …) and short prompts (ticket count, Go-Live, Decide, new target, new note) appear in a small window in the middle of the screen, not the browser's own pop-up.

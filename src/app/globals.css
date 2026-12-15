@@ -55,6 +55,10 @@ body {
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
+@keyframes page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes drawer-in {
   from { transform: translateX(24px); opacity: 0.6; }
   to { transform: none; opacity: 1; }
@@ -68,7 +72,9 @@ body {
 .progress-bar { animation: progress-slide 1s ease-in-out infinite; }
 .dialog-in { animation: dialog-in 160ms ease-out; }
 .drawer-in { animation: drawer-in 180ms ease-out; }
+/* A record opened as a full page (RecordModal): fade only (a transform would move fixed children). */
+.page-in { animation: page-in 140ms ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
-  .grid-fade, .skeleton, .progress-bar, .dialog-in, .drawer-in, .animate-spin { animation: none !important; }
+  .grid-fade, .skeleton, .progress-bar, .dialog-in, .drawer-in, .page-in, .animate-spin { animation: none !important; }
 }

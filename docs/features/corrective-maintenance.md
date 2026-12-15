@@ -38,8 +38,8 @@ records*. Opening the list also triggers the scheduled checks (at most once a mi
 `GET /api/maintenance/corrective/records/:id` → `getCorrectiveRecord()` returns
 `{ record, slots: [{ sequence, item, locked, part }] }`.
 
-- **General Info** (read-only): Service Number (opens the Service Number window as a pop-up on the same
-  page, `ServiceWindow`; saving reloads the record), PID, customer, partner, product, PIC, Service Type,
+- **General Info** (read-only): Service Number (opens the Service Number form as a full page over the
+  record, `ServiceWindow`; closing returns to the record, saving reloads it), PID, customer, partner, product, PIC, Service Type,
   contract, service status, CM price and amount, progress, the record's **Status** and **Date** (below),
   and the **finished tickets** with a *Download* link for their CM report PDF.
 - **Record Status** (`maintenance_records.status`, `RECORD_STATUSES`), never typed in:

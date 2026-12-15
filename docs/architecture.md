@@ -34,7 +34,7 @@ src/
 │   ├── AuthProvider.tsx         Session user, permissions, lookups, 401 watcher
 │   ├── SessionTimeout.tsx       Idle sign-out + keep-alive
 │   ├── grid/DataGrid.tsx        The service-desk grid used by every list
-│   ├── RecordModal.tsx          Centered record window (+ simple comments)
+│   ├── RecordModal.tsx          A record's form as a full page (+ simple comments)
 │   ├── maintenance/*            Corrective/Preventive record pages, ticket/visit panels, CM report editor
 │   ├── dashboard/*              Charts, KPI strip, Targets panel
 │   ├── products/targets.tsx     Target dialog + achievement bar

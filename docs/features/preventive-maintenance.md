@@ -16,7 +16,7 @@
   All N are planned up front when the record is created.
 - **Tabs unlock in order**: Preventive *k* can be edited/completed only once Preventive *k-1* is
   **Completed** (`assertUnlocked()`).
-- **General Info** works as on a Corrective record: the Service Number opens as a pop-up on the same page,
+- **General Info** works as on a Corrective record: the Service Number opens as a full page over the record,
   and the record has a **Status** (OnGoing → BAST via the **BAST** button,
   `POST /api/maintenance/preventive/records/:id/bast` → PO/Closed when the service is Recog) with its
   **Date**; the Preventive list shows the same Status / Date (the next visit's status is *Visit Status*).
