@@ -31,6 +31,10 @@ async function api(path: string, options: RequestInit = {}, cookie?: string) {
   return { res, status: res.status, json, text };
 }
 
+/** A tiny valid PNG: every new customer needs a logo (reports print it). */
+const LOGO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAEklEQVR4nGMQy1jzHxkzoAsAABn9EUkHQXJ9AAAAAElFTkSuQmCC";
+
 /** YYYY-MM-DD, `days` from today (UTC) — contract dates in tests are relative so they never go stale. */
 const dayOffset = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -52,7 +56,7 @@ async function maintenanceService(
   const stamp = `${Date.now()}${Math.round(Math.random() * 1e5)}`;
   const label = opts.label ?? "Maint";
   const post = (path: string, body: unknown) => api(path, { method: "POST", body: JSON.stringify(body) }, cookie);
-  const cust = await post("/api/customers", { name: `${label} Cust ${stamp}`, industry: "Telecom", contactName: "Main Contact", contactEmail: "contact@cust.example" });
+  const cust = await post("/api/customers", { name: `${label} Cust ${stamp}`, industry: "Telecom", contactName: "Main Contact", contactEmail: "contact@cust.example", logo: LOGO });
   assert.equal(cust.status, 201, JSON.stringify(cust.json));
   const customerId = (cust.json as { item: { id: number } }).item.id;
   const srv = await post("/api/services", {
@@ -293,12 +297,36 @@ test("All modules CRUD, Comments, Event Reminder Alerting & Reporting CSV flow",
         status: "Active",
         contactName: "Alex Rivera",
         contactEmail: "alex@testcorp.example",
+        logo: LOGO,
       }),
     },
     adminCookie
   );
-  assert.equal(custRes.status, 201);
+  assert.equal(custRes.status, 201, JSON.stringify(custRes.json));
   const customerId = (custRes.json as { item: { id: number } }).item.id;
+
+  // A new customer needs its logo first; it must be a PNG / JPEG picture
+  const custBody = { name: "No Logo Corp", industry: "Telecom", contactName: "Nora", contactEmail: "nora@nologo.example" };
+  const noLogo = await api("/api/customers", { method: "POST", body: JSON.stringify(custBody) }, adminCookie);
+  assert.equal(noLogo.status, 400);
+  assert.match((noLogo.json as { error: string }).error, /logo/i);
+  const badLogo = await api("/api/customers", { method: "POST", body: JSON.stringify({ ...custBody, logo: "data:image/png;base64,AAAA" }) }, adminCookie);
+  assert.equal(badLogo.status, 400, "bytes that are not a picture are refused");
+  const svgLogo = await api("/api/customers", { method: "POST", body: JSON.stringify({ ...custBody, logo: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" }) }, adminCookie);
+  assert.equal(svgLogo.status, 400, "only PNG / JPEG (what the PDF can print)");
+  type CustRow = { id: number; hasLogo: boolean; logo?: unknown };
+  const listed = ((await api("/api/customers", {}, adminCookie)).json as { items: CustRow[] }).items.find((c) => c.id === customerId);
+  assert.equal(listed?.hasLogo, true);
+  assert.equal(listed && Object.hasOwn(listed, "logo"), false, "the list leaves the logo itself out");
+  const logoRes = await api(`/api/customers/${customerId}/logo`, {}, adminCookie);
+  assert.equal(logoRes.status, 200);
+  assert.equal(logoRes.res.headers.get("content-type"), "image/png");
+  assert.equal((await api(`/api/customers/${customerId}/logo`)).status, 401);
+  // Editing keeps the logo unless a new one is sent; it can't be removed
+  assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ notes: "edited" }) }, adminCookie)).status, 200);
+  assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ logo: null }) }, adminCookie)).status, 400);
+  assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ logo: LOGO }) }, adminCookie)).status, 200);
+  assert.equal((await api(`/api/customers/${customerId}/logo`, {}, adminCookie)).status, 200);
 
   // 2. Product & Service Number CRUD
   const prodRes = await api(
@@ -769,6 +797,7 @@ test("Corrective: one problem uses several CM tickets; CM report → Confirm →
   assert.match(info.prefill.fields.customer, /Report Cust/);
   assert.equal(info.prefill.tables.timeline.length, 4);
   assert.match(info.prefill.images.logoVendor ?? "", /^data:image\/png;base64,/, "the Virtus logo is filled in");
+  assert.equal(info.prefill.images.logoCustomer, LOGO, "the customer's logo comes from the customer");
   assert.equal((await api(`/api/maintenance/corrective/${ticket.id}/report/pdf`, {}, adminCookie)).status, 404, "no PDF before Confirm");
 
   // A draft is saved as-is; Confirm refuses while parts are empty or still template hints
@@ -1026,7 +1055,7 @@ test("Service numbers: price breakdown, Service Type creates the records, status
   const stamp = Date.now();
 
   const partner = await post("/api/partners", { name: `Svc Partner ${stamp}`, partnerType: "Vendor / Principal", specialization: "SD-WAN", contactName: "Pat Partner", contactEmail: "p@svc.example" });
-  const customer = await post("/api/customers", { name: `Svc Customer ${stamp}`, industry: "Telecom", contactName: "Cam Customer", contactEmail: "c@svc.example" });
+  const customer = await post("/api/customers", { name: `Svc Customer ${stamp}`, industry: "Telecom", contactName: "Cam Customer", contactEmail: "c@svc.example", logo: LOGO });
   const product = await post("/api/products", { sku: `SVC-${stamp}`, name: `Svc Product ${stamp}`, description: "Managed SD-WAN" });
   const partnerId = (partner.json as { item: { id: number } }).item.id;
   const customerId = (customer.json as { item: { id: number } }).item.id;
@@ -1423,7 +1452,7 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   assert.equal((await post("/api/product-targets", target, engineerCookie)).status, 403, "targets need products:write");
 
   // ---- Service Numbers: Recog (by hand, with its date), Solution and Category ----
-  const customer = await post("/api/customers", { name: `Target Cust ${stamp}`, industry: "Finance", contactName: "Tia", contactEmail: "t@target.example" });
+  const customer = await post("/api/customers", { name: `Target Cust ${stamp}`, industry: "Finance", contactName: "Tia", contactEmail: "t@target.example", logo: LOGO });
   const customerId = idOf(customer);
   const srvBase = { customerId, productId: a.id, startDate: dayOffset(-30), endDate: dayOffset(330), serviceTypes: ["Installation", "Preventive"], installPriceIdr: 40_000_000, pmPriceIdr: 10_000_000, pmCount: 2 };
   assert.equal((await post("/api/services", { ...srvBase, serviceNumber: `SRV-R0-${stamp}`, title: "No date", recogStatus: "Recog" })).status, 400, "Recog needs its date");
@@ -1525,4 +1554,97 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   assert.equal((await call(`/api/users/${engineerId}`, "DELETE")).status, 200);
   for (const id of [a.id, b]) assert.equal((await call(`/api/products/${id}`, "DELETE")).status, 200);
   for (const id of [solId, otherId]) assert.equal((await call(`/api/solutions/${id}`, "DELETE")).status, 200);
+});
+
+test("Records: Status OnGoing → BAST (button, once) → PO/Closed when the Service Number is Recog; service Closed", async () => {
+  const adminCookie = await loginAs(ADMIN_EMAIL);
+  const call = (path: string, method: string, body?: unknown, cookie = adminCookie) =>
+    api(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, cookie);
+  const setup = await maintenanceService(adminCookie, { types: ["Corrective", "Preventive"], cmCount: 2, pmCount: 2, label: "Bast" });
+  const cmId = setup.correctiveRecordId!;
+  const pmId = setup.preventiveRecordId!;
+  assert.ok(cmId && pmId, "both records are created from the service");
+
+  type Rec = { status: string; statusDate: string; bastAt: string | null; createdAt: string; service: { status: string; recogStatus: string } };
+  const recordOf = async (kind: string, id: number) => ((await api(`/api/maintenance/${kind}/records/${id}`, {}, adminCookie)).json as { record: Rec }).record;
+  const listed = async (kind: string, id: number) =>
+    ((await api(`/api/maintenance/${kind}/records`, {}, adminCookie)).json as { items: Array<{ id: number; status: string; statusDate: string }> }).items.find((r) => r.id === id);
+  const today = new Date().toISOString().slice(0, 10);
+
+  // New records are OnGoing, dated the day they were made
+  let cm = await recordOf("corrective", cmId);
+  assert.equal(cm.status, "OnGoing");
+  assert.equal(cm.statusDate.slice(0, 10), cm.createdAt.slice(0, 10));
+  assert.equal(cm.bastAt, null);
+  assert.equal(cm.service.status, "Active");
+  assert.equal((await listed("preventive", pmId))?.status, "OnGoing", "the list shows the same Status");
+
+  // BAST needs maintenance:write
+  const viewer = await createTempUser(adminCookie, "viewer");
+  const viewerCookie = await loginAs(viewer.email, viewer.password);
+  assert.equal((await call(`/api/maintenance/corrective/records/${cmId}/bast`, "POST", undefined, viewerCookie)).status, 403);
+  assert.equal((await api(`/api/maintenance/corrective/records/${cmId}/bast`, { method: "POST" })).status, 401);
+  assert.equal((await call(`/api/users/${viewer.id}`, "DELETE")).status, 200);
+
+  // BAST: OnGoing → BAST with today's date, once
+  const bast = await call(`/api/maintenance/corrective/records/${cmId}/bast`, "POST");
+  assert.equal(bast.status, 200, JSON.stringify(bast.json));
+  assert.equal((bast.json as { record: Rec }).record.status, "BAST");
+  cm = await recordOf("corrective", cmId);
+  assert.equal(cm.status, "BAST");
+  assert.equal(cm.statusDate.slice(0, 10), today);
+  assert.ok(cm.bastAt);
+  const again = await call(`/api/maintenance/corrective/records/${cmId}/bast`, "POST");
+  assert.equal(again.status, 400, "the BAST button is blocked once used");
+  assert.match((again.json as { error: string }).error, /already BAST/);
+  assert.equal((await listed("corrective", cmId))?.status, "BAST");
+  assert.equal((await call(`/api/maintenance/preventive/records/${cmId}/bast`, "POST")).status, 404, "kind must match");
+  assert.equal((await recordOf("preventive", pmId)).status, "OnGoing", "BAST is per record");
+
+  // Recog on the Service Number: service Closed, all its records PO/Closed (Date = today)
+  const recog = await call(`/api/services/${setup.serviceId}`, "PATCH", { recogStatus: "Recog", recogDate: today });
+  assert.equal(recog.status, 200, JSON.stringify(recog.json));
+  assert.equal((recog.json as { item: { status: string } }).item.status, "Closed");
+  const services = ((await api("/api/services", {}, adminCookie)).json as { items: Array<{ id: number; status: string }> }).items;
+  assert.equal(services.find((x) => x.id === setup.serviceId)?.status, "Closed");
+  for (const [kind, id] of [["corrective", cmId], ["preventive", pmId]] as const) {
+    const r = await recordOf(kind, id);
+    assert.equal(r.status, "PO/Closed", `${kind} record closed`);
+    assert.equal(r.statusDate.slice(0, 10), today);
+    assert.equal(r.service.status, "Closed");
+  }
+  const closedBast = await call(`/api/maintenance/preventive/records/${pmId}/bast`, "POST");
+  assert.equal(closedBast.status, 400, "no BAST on a closed record");
+  // The scheduler's status sync leaves a Recog service Closed
+  assert.equal((await call(`/api/services/${setup.serviceId}`, "PATCH", { title: "Bast service renamed" })).status, 200);
+  assert.equal((await recordOf("corrective", cmId)).service.status, "Closed");
+
+  // Undoing Recog reopens them: back to BAST where it was pressed, OnGoing elsewhere
+  assert.equal((await call(`/api/services/${setup.serviceId}`, "PATCH", { recogStatus: "Not Recog" })).status, 200);
+  assert.equal((await recordOf("corrective", cmId)).status, "BAST");
+  assert.equal((await recordOf("preventive", pmId)).status, "OnGoing");
+  assert.equal((await recordOf("preventive", pmId)).service.status, "Active");
+
+  // A service registered as Recog gets closed records from the start
+  const stamp = `${Date.now()}${Math.round(Math.random() * 1e4)}`;
+  const pre = await call("/api/services", "POST", {
+    serviceNumber: `SRV-RECOG-${stamp}`,
+    title: "Already recognized",
+    serviceTypes: ["Corrective"],
+    cmCount: 1,
+    startDate: dayOffset(-30),
+    endDate: dayOffset(300),
+    customerId: setup.customerId,
+    recogStatus: "Recog",
+    recogDate: today,
+  });
+  assert.equal(pre.status, 201, JSON.stringify(pre.json));
+  assert.equal((pre.json as { item: { status: string } }).item.status, "Closed");
+  const preId = (pre.json as { item: { id: number } }).item.id;
+  const preRecord = ((await api("/api/maintenance/corrective/records", {}, adminCookie)).json as { items: Array<{ id: number; serviceNumberId: number; status: string }> }).items.find(
+    (r) => r.serviceNumberId === preId
+  );
+  assert.equal(preRecord?.status, "PO/Closed");
+
+  await dropMaintenanceService(adminCookie, setup);
 });

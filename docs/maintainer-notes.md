@@ -182,7 +182,9 @@ Line numbers are approximate; search for the function name if they have drifted.
 | Reports `expiringServices` (`reports.ts`) | `days <= 45`, **including services that already expired** (negative days) |
 
 So a service can show *Expiring Soon* in the grid while the dashboard counts zero expiring services,
-and the Reports number includes services that ended long ago.
+and the Reports number includes services that ended long ago. None of the three counts look at Recog: a
+**Closed** (Recog) service still counts as in force on the Dashboard and in the expiring windows until its
+End Date.
 **Fix:** pick one window (probably `SERVICE_EXPIRING_MONTHS`) and have all four call the same helper;
 exclude already-expired services from "expiring" counts, or label them separately.
 

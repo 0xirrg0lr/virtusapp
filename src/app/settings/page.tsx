@@ -109,7 +109,7 @@ export default function SettingsPage() {
         <h1 className="text-[18px] font-semibold text-[#2B3036]">Settings</h1>
         <div className="max-w-4xl space-y-4">
         {!can("settings:manage") ? (
-          <div className="rounded-sm border border-[#D9DEE3] bg-[#F6F7F8] p-6 flex items-center gap-3 text-[13.5px] text-[#4B5563]">
+          <div className="rounded-lg border border-[#D9DEE3] bg-[#F6F7F8] p-6 flex items-center gap-3 text-[13.5px] text-[#4B5563]">
             <ShieldAlert className="w-5 h-5 text-[#2B3036]" />
             <span>
               Settings access requires <code className="font-mono">settings:manage</code> permission (Super Admin).
@@ -117,7 +117,7 @@ export default function SettingsPage() {
           </div>
         ) : (
           <form onSubmit={handleSave} className="space-y-6">
-            <div className="rounded-sm border border-[#D9DEE3] bg-white p-6 space-y-4">
+            <div className="rounded-lg border border-[#D9DEE3] bg-white p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-[17px] font-semibold text-[#2B3036] flex items-center gap-2">
@@ -202,7 +202,7 @@ export default function SettingsPage() {
               </label>
             </div>
 
-            <div className="rounded-sm border border-[#D9DEE3] bg-white p-6 space-y-4">
+            <div className="rounded-lg border border-[#D9DEE3] bg-white p-6 space-y-4">
               <h2 className="text-[17px] font-semibold text-[#2B3036]">
                 SLA & Contract Alert Thresholds
               </h2>
@@ -243,7 +243,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="rounded-sm border border-[#D9DEE3] bg-white p-6 space-y-4">
+            <div className="rounded-lg border border-[#D9DEE3] bg-white p-6 space-y-4">
               <div>
                 <h2 className="text-[17px] font-semibold text-[#2B3036] flex items-center gap-2">
                   <Clock className="w-4 h-4" /> Session
@@ -283,7 +283,7 @@ export default function SettingsPage() {
                   type="button"
                   disabled={testing}
                   onClick={() => void handleSendTest()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-[#C9D0D7] bg-white hover:bg-[#F6F7F8] text-[12.5px] font-medium shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#C9D0D7] bg-white hover:bg-[#F6F7F8] text-[12.5px] font-medium shrink-0"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {testing ? "Testing..." : "Send Test Alert"}
@@ -293,7 +293,7 @@ export default function SettingsPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2.5 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-50"
+                className="px-5 py-2.5 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Configuration"}
               </button>

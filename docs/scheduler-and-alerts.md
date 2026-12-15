@@ -12,7 +12,7 @@
     ├─ runPmChecks()        preventive.ts      24 h visit reminder + overdue visit
     ├─ runImplChecks()      implementations.ts 7-day go-live reminder + late go-live
     ├─ runPocChecks()       poc.ts             3-day review reminder + overdue review
-    └─ syncServiceStatuses() serviceNumbers.ts Active / Expiring Soon / Expired column
+    └─ syncServiceStatuses() serviceNumbers.ts Closed (Recog) / Active / Expiring Soon / Expired column
 ```
 
 Errors inside a tick are swallowed so the server keeps running (e.g. before the schema is pushed).

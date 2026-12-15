@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { GridPage } from "@/components/grid/DataGrid";
+import { Pill, RECORD_STATUS_TONE } from "@/components/grid/cells";
 import { useAuth } from "@/components/AuthProvider";
 import { OPEN_RECORD_EVENT } from "@/components/useOpenFromLink";
 import { CorrectiveTicketPanel } from "@/components/maintenance/CorrectiveTicketPanel";
@@ -95,7 +96,7 @@ export function RecordPage({ kind }: { kind: MaintenanceKind }) {
     return (
       <AppShell>
         <GridPage>
-          <section className="bg-white border border-[#D9DEE3] p-6 space-y-3">
+          <section className="bg-white border border-[#D9DEE3] rounded-lg p-6 space-y-3">
             <p className="text-[14px] text-[#2B3036]">{error}</p>
             <Link href={listPath} className="text-[13px] text-[#1668AC] hover:underline">
               Back to {noun} Maintenance
@@ -149,15 +150,20 @@ export function RecordPage({ kind }: { kind: MaintenanceKind }) {
   return (
     <AppShell>
       <GridPage>
-        <section className="bg-white border border-[#D9DEE3] shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-w-0">
+        <section className="bg-white border border-[#D9DEE3] rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-w-0">
           <div className="px-5 pt-4 pb-3 space-y-1">
             <Link href={listPath} className="inline-flex items-center gap-1 text-[12.5px] text-[#1668AC] hover:underline">
               <ArrowLeft className="w-3.5 h-3.5" /> {noun} Maintenance
             </Link>
             {record ? (
               <>
-                <h1 className="text-[18px] font-semibold text-[#2B3036]">
-                  {record.recordCode} · {record.service.serviceNumber} — {record.service.title}
+                <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[18px] font-semibold text-[#2B3036]">
+                  <span>
+                    {record.recordCode} · {record.service.serviceNumber} — {record.service.title}
+                  </span>
+                  <Pill tone={RECORD_STATUS_TONE[record.status]} className="font-semibold">
+                    {record.status}
+                  </Pill>
                 </h1>
                 <p className="text-[12.5px] text-[#6B7280]">
                   {record.service.customerName ?? "No customer"} ·{" "}
@@ -167,7 +173,7 @@ export function RecordPage({ kind }: { kind: MaintenanceKind }) {
                 </p>
               </>
             ) : (
-              <div className="skeleton h-5 w-80 rounded-sm" aria-label="Loading" />
+              <div className="skeleton h-5 w-80 rounded-md" aria-label="Loading" />
             )}
           </div>
 
@@ -184,6 +190,7 @@ export function RecordPage({ kind }: { kind: MaintenanceKind }) {
                     tickets={tickets}
                     canWrite={can("maintenance:write")}
                     onOpenTab={(n) => choose(String(n))}
+                    onChanged={reload}
                   />
                 </div>
                 {data.slots.map((s) => {

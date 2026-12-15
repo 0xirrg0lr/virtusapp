@@ -112,10 +112,11 @@ After a successful update where Preventive was already ticked and the PM amount 
 
 ## Status (automatic)
 
-`serviceStatus(endDate, now)`:
+`serviceStatusOf({ endDate, recogStatus }, now)` (the End Date part alone is `serviceStatus(endDate, now)`):
 
 | Condition | Status |
 |---|---|
+| `recog_status = 'Recog'` | **Closed** |
 | `end_date ≤ now` | **Expired** |
 | `end_date ≤ now + 3 calendar months` (`SERVICE_EXPIRING_MONTHS`, via `addMonthsUtc`) | **Expiring Soon** |
 | otherwise | **Active** |
@@ -133,6 +134,12 @@ Set by hand per service: **Not Recog** (default) or **Recog** + Recog Date. Used
 - Dashboard → *Recog vs Not Recog*: count and total / installation / maintenance sums of each group.
 - Product targets: a target is reached by the prices of the product's **Recog** services whose Recog Date
   falls within the target period (see [Products & Targets](products-targets-teams.md#targets)).
+- Status: a Recog service is **Closed**, and all its Corrective / Preventive records become **PO/Closed**
+  with today's date (`syncRecordStatuses()`); back to Not Recog, the service follows its End Date again and
+  the records go back to BAST (if it was pressed) or OnGoing.
+
+The Service Number window is the shared `ServiceWindow` component (Service Numbers page, and the pop-up
+on a record's General Info).
 
 ## List page
 

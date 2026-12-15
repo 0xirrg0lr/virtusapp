@@ -8,6 +8,7 @@ import { DetailList } from "@/components/grid/DetailPane";
 import { Mono, Pill, SegmentProgress, severityTone, stageRatio } from "@/components/grid/cells";
 import { RecordModal } from "@/components/RecordModal";
 import { FieldLabel, FormActions, inputClass } from "@/components/FormFields";
+import { LogoUpload } from "@/components/LogoUpload";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
 import { useConfirm } from "@/components/ConfirmProvider";
@@ -16,6 +17,9 @@ import type { CustomerItem, PartnerItem } from "@/shared/types";
 
 type CustomerRow = CustomerItem;
 type PartnerRow = PartnerItem;
+
+/** The saved logo (the version changes the address whenever the customer is saved). */
+const logoUrl = (c: CustomerRow) => `/api/customers/${c.id}/logo?v=${encodeURIComponent(c.updatedAt)}`;
 
 export default function CustomersPartnersPage() {
   const { user, lookups, can, refreshLookups } = useAuth();
@@ -44,6 +48,8 @@ export default function CustomersPartnersPage() {
     address: "",
     notes: "",
     managerId: "",
+    // A newly chosen logo (data URL); "" keeps the saved one.
+    logo: "",
   });
 
   const [partnerForm, setPartnerForm] = useState({
@@ -116,6 +122,7 @@ export default function CustomersPartnersPage() {
         address: "",
         notes: "",
         managerId: user ? String(user.id) : "",
+        logo: "",
       });
     } else {
       setEditingPartner(null);
@@ -151,6 +158,7 @@ export default function CustomersPartnersPage() {
       address: c.address ?? "",
       notes: c.notes ?? "",
       managerId: c.managerId ? String(c.managerId) : "",
+      logo: "",
     });
     setModalOpen(true);
   };
@@ -179,19 +187,27 @@ export default function CustomersPartnersPage() {
     setSaving(true);
     try {
       if (tab === "customers") {
+        // A new customer needs its logo first: reports take the customer logo from here.
+        if (!editingCustomer && !custForm.logo) {
+          notify("Upload the customer's logo first", "error");
+          return;
+        }
+        const { logo, ...fields } = custForm;
         const res = await fetch(
           editingCustomer ? `/api/customers/${editingCustomer.id}` : "/api/customers",
           {
             method: editingCustomer ? "PATCH" : "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              ...custForm,
+              ...fields,
+              ...(logo && { logo }),
               managerId: custForm.managerId ? Number(custForm.managerId) : null,
             }),
           }
         );
         if (!res.ok) {
-          notify("Failed to save customer", "error");
+          const data = await res.json().catch(() => ({}));
+          notify(data.error || "Failed to save customer", "error");
           return;
         }
         notify(editingCustomer ? "Customer updated" : "Customer added");
@@ -267,6 +283,19 @@ export default function CustomersPartnersPage() {
 
   const customerColumns: GridColumn<CustomerRow>[] = [
     { key: "code", header: "Code", width: 110, render: (r) => <Mono>{r.code}</Mono> },
+    {
+      key: "hasLogo",
+      header: "Logo",
+      width: 90,
+      value: (r) => (r.hasLogo ? "Yes" : "No"),
+      render: (r) =>
+        r.hasLogo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl(r)} alt="" loading="lazy" className="h-6 max-w-[72px] object-contain" />
+        ) : (
+          <span className="text-[12px] font-medium text-[#B45309]">Missing</span>
+        ),
+    },
     { key: "name", header: "Customer", width: 200 },
     { key: "industry", header: "Industry", width: 150 },
     { key: "tier", header: "Tier", width: 110 },
@@ -386,6 +415,17 @@ export default function CustomersPartnersPage() {
       >
         {tab === "customers" ? (
           <form onSubmit={handleSave} className="space-y-4">
+            <LogoUpload
+              value={custForm.logo}
+              savedUrl={editingCustomer?.hasLogo ? logoUrl(editingCustomer) : null}
+              required={!editingCustomer}
+              disabled={!can("customers:write")}
+              onChange={(logo) => setCustForm((f) => ({ ...f, logo }))}
+              onError={(message) => notify(message, "error")}
+            />
+            {editingCustomer && !editingCustomer.hasLogo && !custForm.logo && (
+              <p className="-mt-2 text-[12px] text-[#B45309]">This customer has no logo yet: upload one so its reports carry it.</p>
+            )}
             <FieldLabel label="Company Name" required>
               <input
                 type="text"

@@ -147,12 +147,12 @@ export default function DashboardPage() {
     { key: "status", header: "Status", width: 90 },
   ];
 
-  const toolbarBtn = "h-8 px-2 text-[12.5px] font-semibold uppercase tracking-[0.02em] text-[#1668AC] hover:text-[#0F4F86]";
+  const toolbarBtn = "h-8 px-2 rounded-md text-[12.5px] font-semibold uppercase tracking-[0.02em] text-[#1668AC] hover:text-[#0F4F86]";
 
   return (
     <AppShell>
       <GridPage>
-        <section className="bg-white border border-[#D9DEE3]">
+        <section className="bg-white border border-[#D9DEE3] rounded-lg">
           <div className="px-4 pt-3">
             <h1 className="text-[16px] font-semibold text-[#2B3036]">Dashboard</h1>
           </div>
@@ -174,7 +174,7 @@ export default function DashboardPage() {
                 disabled={loading}
                 title="Refresh"
                 aria-label="Refresh"
-                className="h-8 w-8 flex items-center justify-center text-[#1668AC] hover:text-[#0F4F86] disabled:opacity-60"
+                className="h-8 w-8 rounded-md flex items-center justify-center text-[#1668AC] hover:text-[#0F4F86] disabled:opacity-60"
               >
                 <RefreshCw className={loading ? "w-4 h-4 animate-spin" : "w-4 h-4"} />
               </button>

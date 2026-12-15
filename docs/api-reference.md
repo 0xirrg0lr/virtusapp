@@ -69,6 +69,7 @@ Rupiah. Request schemas are in `src/shared/schemas.ts`; response types in `src/s
 |---|---|---|---|---|
 | GET | `/api/maintenance/corrective/records` | `maintenance:read` | — | `{ items: CorrectiveRecordItem[] }`; runs checks. |
 | GET | `/api/maintenance/corrective/records/:id` | `maintenance:read` | — | `CorrectiveRecordDetail { record, slots[] }` (tickets include `report` meta). |
+| POST | `/api/maintenance/corrective/records/:id/bast` | `maintenance:write` | — | `{ record }`: Status OnGoing → BAST (today), once; 400 when already BAST or PO/Closed. |
 | GET | `/api/maintenance/corrective` | `maintenance:read` | — | `{ items: CorrectiveItem[] }` (all tickets); runs checks. |
 | POST | `/api/maintenance/corrective` | `maintenance:write` | `correctiveCreateSchema` (`recordId`, `sequence`, `ticketsUsed`, `ticketsReason` + ticket fields) | Log a ticket on a tab. 409 when tabs are taken. |
 | PATCH | `/api/maintenance/corrective/:id` | `maintenance:write` | `correctiveUpdateSchema` (partial ticket fields) | Refused when Closed or locked. |
@@ -92,6 +93,7 @@ Ticket fields (`correctiveTicketSchema`): `title (2–180)`, `description`, `sev
 |---|---|---|---|---|
 | GET | `/api/maintenance/preventive/records` | `maintenance:read` | — | `{ items: PreventiveRecordItem[] }`; runs checks. |
 | GET | `/api/maintenance/preventive/records/:id` | `maintenance:read` | — | `PreventiveRecordDetail { record, slots[] }` |
+| POST | `/api/maintenance/preventive/records/:id/bast` | `maintenance:write` | — | `{ record }`: as for Corrective. |
 | GET | `/api/maintenance/preventive` | `maintenance:read` | — | `{ items: PreventiveItem[] }`; runs checks. There is no POST: visits come from the PM amount. |
 | PATCH | `/api/maintenance/preventive/:id` | `maintenance:write` | `preventiveUpdateSchema` | Refused when locked; status Completed refused. |
 | DELETE | `/api/maintenance/preventive/:id` | `maintenance:delete` | — | Only stand-alone (legacy) visits; record visits → 400. |
@@ -126,7 +128,8 @@ Ticket fields (`correctiveTicketSchema`): `title (2–180)`, `description`, `sev
 | Method | Path | Permission | Body |
 |---|---|---|---|
 | GET / POST | `/api/customers` | `customers:read` / `customers:write` | `customerCreateSchema` |
-| PATCH / DELETE | `/api/customers/:id` | `customers:write` / `customers:delete` | partial |
+| PATCH / DELETE | `/api/customers/:id` | `customers:write` / `customers:delete` | partial (`logo` can be replaced, not removed) |
+| GET | `/api/customers/:id/logo` | `customers:read` | — | The logo picture (`image/png` / `image/jpeg`); 404 when it has none. The list returns `hasLogo` instead of the logo. |
 | GET / POST | `/api/partners` | `customers:read` / `customers:write` | `partnerCreateSchema` |
 | PATCH / DELETE | `/api/partners/:id` | `customers:write` / `customers:delete` | partial |
 

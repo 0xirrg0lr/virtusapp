@@ -48,7 +48,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     db.select().from(pocRecords).orderBy(desc(pocRecords.createdAt)),
     db.select().from(pipelineDeals).orderBy(desc(pipelineDeals.createdAt)),
     db.select().from(serviceNumbers),
-    db.select().from(customers),
+    db.select({ id: customers.id, name: customers.name }).from(customers),
     db.select().from(businessPartners),
     db.select().from(products),
     db.select().from(events).orderBy(events.nextRunAt),

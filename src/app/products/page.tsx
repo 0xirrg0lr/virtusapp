@@ -185,7 +185,7 @@ export default function ProductsPage() {
   return (
     <AppShell>
       <GridPage>
-        <section className="bg-white border border-[#D9DEE3] px-4 pt-3">
+        <section className="bg-white border border-[#D9DEE3] rounded-lg px-4 pt-3">
           <h1 className="text-[16px] font-semibold text-[#2B3036] pb-2">Products & Solutions</h1>
           <GridTabs tabs={[...PAGE_TABS]} value={tab} onChange={setTab} />
         </section>
@@ -429,9 +429,9 @@ function ProductWindow({
             )}
           </div>
           {targets.length === 0 ? (
-            <p className="rounded-sm border border-dashed border-[#D9DEE3] px-4 py-3 text-[12.5px] text-[#6B7280]">No targets yet.</p>
+            <p className="rounded-md border border-dashed border-[#D9DEE3] px-4 py-3 text-[12.5px] text-[#6B7280]">No targets yet.</p>
           ) : (
-            <ul className="divide-y divide-[#E9ECEF] rounded-sm border border-[#D9DEE3]">
+            <ul className="divide-y divide-[#E9ECEF] rounded-md border border-[#D9DEE3]">
               {targets.map((t) => (
                 <li key={t.id} className="px-4 py-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -440,10 +440,10 @@ function ProductWindow({
                     </p>
                     {canWrite && (
                       <div className="flex gap-1">
-                        <button type="button" onClick={() => onTarget(t, existing.id)} aria-label="Edit target" className="p-1.5 text-[#1668AC] hover:bg-[#EDF2F6] rounded-sm">
+                        <button type="button" onClick={() => onTarget(t, existing.id)} aria-label="Edit target" className="p-1.5 text-[#1668AC] hover:bg-[#EDF2F6] rounded-md">
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button type="button" onClick={() => onDeleteTarget(t)} aria-label="Delete target" className="p-1.5 text-[#B42318] hover:bg-[#FEF2F2] rounded-sm">
+                        <button type="button" onClick={() => onDeleteTarget(t)} aria-label="Delete target" className="p-1.5 text-[#B42318] hover:bg-[#FEF2F2] rounded-md">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -602,15 +602,15 @@ function SolutionWindow({
                   <input type="text" maxLength={120} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="e.g. Firewall" className={inputClass} />
                 </FieldLabel>
               </div>
-              <button type="submit" disabled={saving || !newCategory.trim()} className="h-9 px-4 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-45">
+              <button type="submit" disabled={saving || !newCategory.trim()} className="h-9 px-4 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-45">
                 Add
               </button>
             </form>
           )}
           {existing.categories.length === 0 ? (
-            <p className="rounded-sm border border-dashed border-[#D9DEE3] px-4 py-3 text-[12.5px] text-[#6B7280]">No categories yet.</p>
+            <p className="rounded-md border border-dashed border-[#D9DEE3] px-4 py-3 text-[12.5px] text-[#6B7280]">No categories yet.</p>
           ) : (
-            <ul className="divide-y divide-[#E9ECEF] rounded-sm border border-[#D9DEE3]">
+            <ul className="divide-y divide-[#E9ECEF] rounded-md border border-[#D9DEE3]">
               {existing.categories.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 px-3 py-2">
                   {renaming?.id === c.id ? (
@@ -638,10 +638,10 @@ function SolutionWindow({
                       <span className="flex-1 text-[13px] text-[#2B3036]">{c.name}</span>
                       {canWrite && (
                         <>
-                          <button type="button" onClick={() => setRenaming({ id: c.id, name: c.name })} aria-label={`Rename ${c.name}`} className="p-1.5 text-[#1668AC] hover:bg-[#EDF2F6] rounded-sm">
+                          <button type="button" onClick={() => setRenaming({ id: c.id, name: c.name })} aria-label={`Rename ${c.name}`} className="p-1.5 text-[#1668AC] hover:bg-[#EDF2F6] rounded-md">
                             <Pencil className="w-4 h-4" />
                           </button>
-                          <button type="button" onClick={() => void removeCategory(c)} aria-label={`Delete ${c.name}`} className="p-1.5 text-[#B42318] hover:bg-[#FEF2F2] rounded-sm">
+                          <button type="button" onClick={() => void removeCategory(c)} aria-label={`Delete ${c.name}`} className="p-1.5 text-[#B42318] hover:bg-[#FEF2F2] rounded-md">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </>

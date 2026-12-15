@@ -455,7 +455,7 @@ export default function EventsPage() {
             <button
               type="button"
               onClick={() => void triggerEventNow(editing.id)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-sm border border-[#C9D0D7] py-2 text-[12.5px] font-medium hover:bg-[#F6F7F8]"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-md border border-[#C9D0D7] py-2 text-[12.5px] font-medium hover:bg-[#F6F7F8]"
             >
               <Play className="w-3.5 h-3.5" /> Dispatch Email Alert Immediately
             </button>

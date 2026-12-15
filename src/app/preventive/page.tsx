@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { DataGrid, GridPage, GridSelect, type GridColumn } from "@/components/grid/DataGrid";
 import { DetailList } from "@/components/grid/DetailPane";
-import { Mono, Pill } from "@/components/grid/cells";
+import { Mono, Pill, RECORD_STATUS_TONE } from "@/components/grid/cells";
 import { useAuth } from "@/components/AuthProvider";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { pmScheduleInfo, type PmScheduleState } from "@/shared/pm";
@@ -132,7 +132,14 @@ export default function PreventivePage() {
         );
       },
     },
-    { key: "status", header: "Status", width: 110, value: (r) => r.current?.status ?? "" },
+    {
+      key: "status",
+      header: "Status",
+      width: 120,
+      render: (r) => <Pill tone={RECORD_STATUS_TONE[r.status]}>{r.status}</Pill>,
+    },
+    { key: "statusDate", header: "Date", width: 115, value: (r) => r.statusDate.slice(0, 10), render: (r) => formatDate(r.statusDate) },
+    { key: "itemStatus", header: "Visit Status", width: 120, value: (r) => r.current?.status ?? "" },
     { key: "engineer", header: "Engineer", width: 140, value: (r) => r.current?.assigneeName ?? r.service.picName ?? "Unassigned" },
     { key: "endDate", header: "Contract End", width: 120, value: (r) => r.service.endDate, render: (r) => formatDate(r.service.endDate) },
   ];
@@ -167,6 +174,7 @@ export default function PreventivePage() {
                 ["Customer", r.service.customerName],
                 ["Product", r.service.productName],
                 ["Visits", `${r.done} of ${r.quota} completed`],
+                ["Status", `${r.status} · ${formatDate(r.statusDate)}`],
                 ["Next Visit", r.current ? `${r.current.planCode} · ${formatDateTime(r.current.scheduledDate)} · ${r.current.status}` : "—"],
                 ["PIC", r.service.picName],
                 ["Contract", `${formatDate(r.service.startDate)} – ${formatDate(r.service.endDate)}`],

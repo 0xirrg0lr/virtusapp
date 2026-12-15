@@ -21,7 +21,7 @@ export interface Kpi {
 /** One panel, four figures separated by rules. */
 export function KpiStrip({ items }: { items: Kpi[] }) {
   return (
-    <section className="bg-white border border-[#D9DEE3] grid grid-cols-2 xl:grid-cols-4">
+    <section className="bg-white border border-[#D9DEE3] rounded-lg overflow-hidden grid grid-cols-2 xl:grid-cols-4">
       {items.map((k, i) => (
         <Link
           key={k.label}

@@ -3,11 +3,11 @@ import { businessPartners, customers, db, products, serviceNumbers, solutionCate
 import { ApiError, badRequest, definedFields, notFound, serialize } from "@/server/http";
 import { isUnlimitedCm, type RecogStatus, type ServiceStatus, type ServiceType } from "@/shared/constants";
 import { serviceCreateSchema } from "@/shared/schemas";
-import { expiringHorizon, normalizeServiceTypes, servicePrice, serviceStatus } from "@/shared/serviceRules";
+import { expiringHorizon, normalizeServiceTypes, servicePrice, serviceStatusOf } from "@/shared/serviceRules";
 import type { ServiceItem, ServiceSaveResponse } from "@/shared/types";
 import type { z } from "zod";
 import { parseDateOrNull } from "./common";
-import { checkAmountsAgainstRecords } from "./maintenanceRecords";
+import { checkAmountsAgainstRecords, syncRecordStatuses } from "./maintenanceRecords";
 import { syncPreventiveVisits } from "./preventive";
 import { moveToRecycleBin } from "./recycleBin";
 import { assignToMenus } from "./serviceAssignments";
@@ -139,7 +139,8 @@ export async function createServiceNumber(d: CreateInput, actorId: number): Prom
       serviceTypes: types,
       slaTier: d.slaTier,
       cmOption: d.cmOption,
-      status: serviceStatus(end), // every new service is Active unless its contract is already short or over
+      // Every new service is Active unless it is already Recog (Closed) or its contract is short or over.
+      status: serviceStatusOf({ endDate: end, recogStatus: recog.recogStatus }),
       ...price,
       startDate: start,
       endDate: end,
@@ -208,7 +209,7 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
     ...price,
     startDate: start,
     endDate: end,
-    status: serviceStatus(end),
+    status: serviceStatusOf({ endDate: end, recogStatus: recog?.recogStatus ?? before.recogStatus }),
   };
   const [updated] = await db
     .update(serviceNumbers)
@@ -219,6 +220,9 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
       throw duplicateNumber(err, number ?? before.serviceNumber);
     });
   if (!updated) throw notFound();
+
+  // Recog closes the service's Corrective / Preventive records (PO/Closed); undoing it reopens them.
+  if (updated.recogStatus !== before.recogStatus) await syncRecordStatuses(id, updated.recogStatus);
 
   // Only types that were just ticked are assigned; the ones already saved are left as they are.
   const had = new Set(normalizeServiceTypes(before.serviceTypes));
@@ -244,18 +248,21 @@ export async function deleteServiceNumber(id: number, actorId: number | null = n
 }
 
 /**
- * Writes the status each service should have today (Active → Expiring Soon → Expired) into the table.
- * The list and the dashboard already work it out live; this keeps the stored column right for
- * exports and queries. Run by the scheduler every minute. Returns how many rows changed.
+ * Writes the status each service should have today (Closed when Recog, otherwise Active → Expiring Soon
+ * → Expired) into the table. The list and the dashboard already work it out live; this keeps the stored
+ * column right for exports and queries. Run by the scheduler every minute. Returns how many rows changed.
  */
 export async function syncServiceStatuses(now: Date = new Date()): Promise<number> {
   const horizon = expiringHorizon(now);
+  const recog = eq(serviceNumbers.recogStatus, "Recog");
+  const notRecog = ne(serviceNumbers.recogStatus, "Recog");
   const move = async (status: ServiceStatus, when: SQL | undefined) =>
     (await db.update(serviceNumbers).set({ status }).where(and(when, ne(serviceNumbers.status, status))).returning({ id: serviceNumbers.id })).length;
   const counts = await Promise.all([
-    move("Expired", lte(serviceNumbers.endDate, now)),
-    move("Expiring Soon", and(gt(serviceNumbers.endDate, now), lte(serviceNumbers.endDate, horizon))),
-    move("Active", gt(serviceNumbers.endDate, horizon)),
+    move("Closed", recog),
+    move("Expired", and(notRecog, lte(serviceNumbers.endDate, now))),
+    move("Expiring Soon", and(notRecog, gt(serviceNumbers.endDate, now), lte(serviceNumbers.endDate, horizon))),
+    move("Active", and(notRecog, gt(serviceNumbers.endDate, horizon))),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
 }

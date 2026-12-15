@@ -86,7 +86,7 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-label={total ? `${total} notifications` : "Notifications"}
         title={total ? `${total} items need attention` : "Notifications"}
-        className="relative flex w-10 h-10 rounded-sm items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]"
+        className="relative flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]"
       >
         <Bell className="w-5 h-5" />
         {total > 0 && (
@@ -102,7 +102,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] rounded-sm border border-[#E2E8F0] bg-white text-[#0F172A] shadow-lg z-40">
+        <div className="absolute right-0 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] rounded-lg overflow-hidden border border-[#E2E8F0] bg-white text-[#0F172A] shadow-lg z-40">
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#F1F5F9]">
             <span className="text-[13px] font-semibold">Needs attention</span>
             {data && total > 0 && (

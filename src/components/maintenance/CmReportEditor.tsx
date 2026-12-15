@@ -236,7 +236,7 @@ export function CmReportEditor() {
     return (
       <AppShell>
         <GridPage>
-          <section className="bg-white border border-[#D9DEE3] p-6 space-y-3">
+          <section className="bg-white border border-[#D9DEE3] rounded-lg p-6 space-y-3">
             <p className="text-[14px] text-[#2B3036]">{error}</p>
             <Link href={backHref} className="text-[13px] text-[#1668AC] hover:underline">
               Back to the Corrective record
@@ -256,7 +256,7 @@ export function CmReportEditor() {
   return (
     <AppShell>
       <GridPage>
-        <section className="bg-white border border-[#D9DEE3] shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-w-0">
+        <section className="bg-white border border-[#D9DEE3] rounded-lg shadow-[0_1px_2px_rgba(16,24,40,0.04)] min-w-0">
           <div className="px-5 pt-4 pb-3 space-y-2">
             <button type="button" onClick={() => void goBack()} className="inline-flex items-center gap-1 text-[12.5px] text-[#1668AC] hover:underline">
               <ArrowLeft className="w-3.5 h-3.5" /> {t ? `${t.recordCode} · ${tabs}` : "Corrective record"}
@@ -280,7 +280,7 @@ export function CmReportEditor() {
                       setGuides((g) => !g);
                       post({ type: "cm:guides", value: !guides });
                     }}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm border border-[#C9D0D7] text-[12.5px] font-medium text-[#4B5563] hover:bg-[#EEF1F4]"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#C9D0D7] text-[12.5px] font-medium text-[#4B5563] hover:bg-[#EEF1F4]"
                   >
                     <Eye className="w-4 h-4" /> {guides ? "Hide fields" : "Show fields"}
                   </button>
@@ -292,7 +292,7 @@ export function CmReportEditor() {
                         void saveNow();
                       }}
                       disabled={!ready || save === "saving"}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm border border-[#C9D0D7] text-[12.5px] font-medium text-[#4B5563] hover:bg-[#EEF1F4] disabled:opacity-45"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#C9D0D7] text-[12.5px] font-medium text-[#4B5563] hover:bg-[#EEF1F4] disabled:opacity-45"
                     >
                       <Save className="w-4 h-4" /> Save draft
                     </button>
@@ -301,7 +301,7 @@ export function CmReportEditor() {
                     <a
                       href={reportPdfPath(ticketId)}
                       download
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-sm border border-[#C9D0D7] text-[12.5px] font-medium text-[#1668AC] hover:bg-[#EEF1F4]"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#C9D0D7] text-[12.5px] font-medium text-[#1668AC] hover:bg-[#EEF1F4]"
                     >
                       <Download className="w-4 h-4" /> Download PDF
                     </a>
@@ -309,14 +309,14 @@ export function CmReportEditor() {
                 </div>
               </div>
             ) : (
-              <div className="skeleton h-5 w-80 rounded-sm" aria-label="Loading" />
+              <div className="skeleton h-5 w-80 rounded-md" aria-label="Loading" />
             )}
           </div>
 
           {info && (
             <div className="px-5 pb-4 space-y-3">
               {!info.editable && (
-                <div className="flex items-start gap-2 rounded-sm border border-[#D9DEE3] bg-[#F3F4F6] px-3.5 py-2.5 text-[12.5px] text-[#4B5563]">
+                <div className="flex items-start gap-2 rounded-md border border-[#D9DEE3] bg-[#F3F4F6] px-3.5 py-2.5 text-[12.5px] text-[#4B5563]">
                   <Lock className="w-4 h-4 mt-px shrink-0 text-[#6B7280]" />
                   <span>
                     {info.locked
@@ -336,7 +336,7 @@ export function CmReportEditor() {
               )}
 
               {missingCount !== null && missingCount > 0 && (
-                <p className="flex items-center gap-2 rounded-sm border border-[#F5C2C0] bg-[#FEF3F2] px-4 py-2.5 text-[12.5px] font-semibold text-[#7A271A]">
+                <p className="flex items-center gap-2 rounded-md border border-[#F5C2C0] bg-[#FEF3F2] px-4 py-2.5 text-[12.5px] font-semibold text-[#7A271A]">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   {missingCount} part{missingCount === 1 ? " is" : "s are"} still empty or a template hint ([…]). They are marked in red in the report and
                   in the checklist.
@@ -344,7 +344,7 @@ export function CmReportEditor() {
               )}
 
               {info.editable && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#BFD7EA] bg-[#F5F9FD] px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#BFD7EA] bg-[#F5F9FD] px-4 py-3">
                   <div className="space-y-1 text-[12.5px] text-[#1F3B57]">
                     <p>
                       Type in the outlined fields only: titles, headings and the standard paragraphs are fixed.{" "}
@@ -367,7 +367,7 @@ export function CmReportEditor() {
                     type="button"
                     onClick={() => void confirm()}
                     disabled={!ready || confirming}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-semibold disabled:opacity-45"
+                    className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-semibold disabled:opacity-45"
                   >
                     <CheckCircle2 className="w-4 h-4" /> {confirming ? "Generating PDF…" : "Confirm"}
                   </button>
@@ -383,12 +383,12 @@ export function CmReportEditor() {
               ref={frame}
               src={info.editable ? TEMPLATE_URL : `${TEMPLATE_URL}&mode=view`}
               title={`CM report ${info.ticket.ticketCode}`}
-              className="w-full min-h-[600px] border border-[#D9DEE3] bg-[#E6EAF0]"
+              className="w-full min-h-[600px] border border-[#D9DEE3] rounded-lg bg-[#E6EAF0]"
               style={{ height: "calc(100vh - 140px)" }}
             />
             {info.editable && (
               <aside
-                className="bg-white border border-[#D9DEE3] flex flex-col min-h-0 xl:sticky xl:top-3 self-start w-full"
+                className="bg-white border border-[#D9DEE3] rounded-lg overflow-hidden flex flex-col min-h-0 xl:sticky xl:top-3 self-start w-full"
                 style={{ maxHeight: "calc(100vh - 140px)" }}
                 aria-label="What to fill in"
               >

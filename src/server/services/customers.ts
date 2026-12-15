@@ -1,6 +1,7 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { businessPartners, customers, db, serviceNumbers, users } from "@/db";
-import { notFound, serialize } from "@/server/http";
+import { decodeImage, parseDataUrl } from "@/server/pdf/images";
+import { badRequest, notFound, serialize } from "@/server/http";
 import type { CustomerItem, PartnerItem } from "@/shared/types";
 import { customerCreateSchema, partnerCreateSchema } from "@/shared/schemas";
 import type { z } from "zod";
@@ -12,11 +13,26 @@ type PartnerInput = z.output<typeof partnerCreateSchema>;
 
 // ---- Customers -------------------------------------------------------------
 
+/** Every customer column except the logo itself (lists stay small; the logo is served on its own). */
+const { logo: _logo, ...listedColumns } = getTableColumns(customers);
+
+/** The logo must be a picture reports can print (PNG / JPEG that decodes). */
+function checkLogo(logo: string): void {
+  const parsed = parseDataUrl(logo);
+  try {
+    if (!parsed) throw new Error();
+    decodeImage(parsed.bytes);
+  } catch {
+    throw badRequest("The logo picture can't be read: upload a PNG or JPEG file");
+  }
+}
+
 export async function listCustomers(): Promise<CustomerItem[]> {
   const [rows, srvCounts, commentMap] = await Promise.all([
     db
       .select({
-        item: customers,
+        item: listedColumns,
+        hasLogo: sql<boolean>`${customers.logo} is not null`,
         managerName: users.name,
         managerJobTitle: users.jobTitle,
         managerAvatarColor: users.avatarColor,
@@ -37,6 +53,7 @@ export async function listCustomers(): Promise<CustomerItem[]> {
 }
 
 export async function createCustomer(d: CustomerInput, actorId: number) {
+  checkLogo(d.logo);
   const seq = await nextSequence(customers.id);
   const [created] = await db
     .insert(customers)
@@ -52,16 +69,29 @@ export async function createCustomer(d: CustomerInput, actorId: number) {
       contactPhone: d.contactPhone ?? null,
       address: d.address ?? null,
       notes: d.notes ?? null,
+      logo: d.logo,
       managerId: d.managerId ?? actorId,
     })
-    .returning();
-  return serialize(created);
+    .returning(listedColumns);
+  return serialize({ ...created, hasLogo: true });
 }
 
 export async function updateCustomer(id: number, d: Partial<CustomerInput>) {
-  const [updated] = await db.update(customers).set({ ...d, updatedAt: new Date() }).where(eq(customers.id, id)).returning();
+  if (d.logo !== undefined) checkLogo(d.logo);
+  const [updated] = await db
+    .update(customers)
+    .set({ ...d, updatedAt: new Date() })
+    .where(eq(customers.id, id))
+    .returning({ ...listedColumns, hasLogo: sql<boolean>`${customers.logo} is not null` });
   if (!updated) throw notFound();
   return serialize(updated);
+}
+
+/** The customer's logo (data URL), or null when it has none. */
+export async function customerLogo(id: number): Promise<string | null> {
+  const [row] = await db.select({ logo: customers.logo }).from(customers).where(eq(customers.id, id)).limit(1);
+  if (!row) throw notFound("Customer not found");
+  return row.logo;
 }
 
 /** Moves the record to the Recycle Bin (restorable for RECYCLE_BIN_DAYS). */

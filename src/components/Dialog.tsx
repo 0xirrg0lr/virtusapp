@@ -64,11 +64,11 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn("dialog-in relative w-full bg-white border border-[#D9DEE3] shadow-xl", width)}
+        className={cn("dialog-in relative w-full bg-white border border-[#D9DEE3] rounded-lg overflow-hidden shadow-xl", width)}
       >
         <div className="flex items-center justify-between px-5 py-3 border-b border-[#E9ECEF]">
           <h2 className="text-[15px] font-semibold text-[#2B3036]">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-[#1668AC] hover:text-[#0F4F86]">
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1 rounded-md text-[#1668AC] hover:text-[#0F4F86] hover:bg-[#EDF2F6]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -102,7 +102,7 @@ export function TextButton({
       disabled={disabled}
       data-autofocus={autoFocus ? "" : undefined}
       className={cn(
-        "h-8 px-3 text-[12.5px] font-semibold uppercase tracking-[0.02em] transition-colors disabled:opacity-40",
+        "h-8 px-3 rounded-md text-[12.5px] font-semibold uppercase tracking-[0.02em] transition-colors disabled:opacity-40",
         tone === "primary" && "bg-[#1668AC] text-white hover:bg-[#0F4F86]",
         tone === "danger" && "text-[#B42318] hover:bg-[#FEF2F2]",
         tone === "default" && "text-[#1668AC] hover:bg-[#EDF2F6]"

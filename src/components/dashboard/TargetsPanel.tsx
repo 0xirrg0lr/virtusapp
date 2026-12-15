@@ -74,7 +74,7 @@ export function TargetsPanel({ targets, all }: { targets: ProductTargetItem[]; a
 
   return (
     <div className="space-y-4">
-      <section className="bg-white border border-[#D9DEE3] flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
+      <section className="bg-white border border-[#D9DEE3] rounded-lg flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
         <GridSelect
           label="Year"
           value={year}

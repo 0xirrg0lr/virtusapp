@@ -38,9 +38,21 @@ records*. Opening the list also triggers the scheduled checks (at most once a mi
 `GET /api/maintenance/corrective/records/:id` → `getCorrectiveRecord()` returns
 `{ record, slots: [{ sequence, item, locked, part }] }`.
 
-- **General Info** (read-only): Service Number (link to edit it), PID, customer, partner, product, PIC,
-  Service Type, contract, status, CM price and amount, progress, and the **finished tickets** with a
-  *Download* link for their CM report PDF.
+- **General Info** (read-only): Service Number (opens the Service Number window as a pop-up on the same
+  page, `ServiceWindow`; saving reloads the record), PID, customer, partner, product, PIC, Service Type,
+  contract, service status, CM price and amount, progress, the record's **Status** and **Date** (below),
+  and the **finished tickets** with a *Download* link for their CM report PDF.
+- **Record Status** (`maintenance_records.status`, `RECORD_STATUSES`), never typed in:
+  - `OnGoing` — every new record (or `PO/Closed` straight away when its service is already Recog);
+  - `BAST` — the **BAST** button at the top right of General Info
+    (`POST /api/maintenance/corrective/records/:id/bast`, `maintenance:write`, `markBast()`), only from
+    OnGoing and only once; the button is then disabled;
+  - `PO/Closed` — when the Service Number is set to **Recog** (`syncRecordStatuses()` from
+    `updateServiceNumber`). Setting it back to Not Recog returns the record to BAST if `bast_at` is set,
+    otherwise OnGoing.
+  **Date** (`status_date`) is the day the status last changed (null on older rows = `created_at`). The
+  Corrective list's **Status** / **Date** columns show the same values; the current ticket's status is in
+  *Ticket Status*. The same applies to Preventive records.
 - **Tab locking** (`slots()` in `maintenanceRecords.ts`, enforced again by `assertUnlocked()` in
   `corrective.ts`): tab *k* is locked unless the ticket covering tab *k-1* is Resolved or Closed. Tabs that
   belong to the same multi-ticket problem are never locked against each other. Locked tabs are greyed in the
@@ -189,7 +201,9 @@ A new report starts from the ticket: customer, product (or service name), ticket
 (from `reported_at`, WIB), end time (now, if same day), severity (`Critical→P1 … Low→P4`), root cause,
 approver organisation, customer contact as signer, engineer name/title as vendor signer, today's date, a
 problem paragraph from the description, two revision rows and a 4-step timeline. The **Virtus logo**
-(`public/images/virtus-logo-full.png`) is put in the vendor logo slot of any report that has none.
+(`public/images/virtus-logo-full.png`) is put in the vendor logo slot, and the **customer's logo**
+(`customers.logo`, uploaded in Customers & Partners) in the customer logo slot, of any report whose slot is
+empty (`withLogos()`, on read and on Confirm).
 
 ### Completeness (`cmReportProblems()`)
 Confirm is refused (400, `details.problems`) while any required field or table cell is:

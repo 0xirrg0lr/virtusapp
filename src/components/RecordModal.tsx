@@ -186,8 +186,8 @@ export function RecordModal({
         className={cn(
           "relative z-10 w-full bg-white shadow-2xl flex flex-col",
           placement === "center"
-            ? "dialog-in max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)] border border-[#D9DEE3] rounded-sm"
-            : "drawer-in h-full border-l border-[#D9DEE3]",
+            ? "dialog-in max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)] border border-[#D9DEE3] rounded-lg overflow-hidden"
+            : "drawer-in h-full border-l border-[#D9DEE3] rounded-l-lg overflow-hidden",
           size === "wide" ? "max-w-4xl" : placement === "center" ? "max-w-2xl" : "max-w-xl"
         )}
       >
@@ -205,7 +205,7 @@ export function RecordModal({
                 type="button"
                 onClick={() => void onDelete()}
                 title="Delete record"
-                className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors"
+                className="p-2 rounded-md text-rose-600 hover:bg-rose-50 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -215,7 +215,7 @@ export function RecordModal({
               onClick={requestClose}
               title="Close (Esc)"
               aria-label="Close"
-              className="p-2 rounded-lg text-[#4B5563] hover:bg-black/5 transition-colors"
+              className="p-2 rounded-md text-[#4B5563] hover:bg-black/5 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -238,12 +238,12 @@ export function RecordModal({
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder="Add an engineering note or customer update..."
-                  className="flex-1 rounded-sm border border-[#C9D0D7] px-3 py-2 text-[13px] focus:outline-none focus:border-[#1668AC]"
+                  className="flex-1 rounded-md border border-[#C9D0D7] px-3 py-2 text-[13px] focus:outline-none focus:border-[#1668AC]"
                 />
                 <button
                   type="submit"
                   disabled={sendingComment || !commentText.trim()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm bg-[#1668AC] text-white text-[12.5px] font-medium disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#1668AC] text-white text-[12.5px] font-medium disabled:opacity-40"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Post
@@ -256,7 +256,7 @@ export function RecordModal({
                   comments.map((c) => (
                     <div
                       key={c.id}
-                      className="rounded-sm border border-[#D9DEE3] bg-[#F6F7F8] p-3"
+                      className="rounded-lg border border-[#D9DEE3] bg-[#F6F7F8] p-3"
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="flex items-center gap-2">
@@ -294,20 +294,20 @@ export function RecordModal({
                               }
                             }}
                             aria-label="Edit comment"
-                            className="flex-1 rounded-sm border border-[#C9D0D7] bg-white px-2.5 py-1.5 text-[12.5px] focus:outline-none focus:border-[#1668AC]"
+                            className="flex-1 rounded-md border border-[#C9D0D7] bg-white px-2.5 py-1.5 text-[12.5px] focus:outline-none focus:border-[#1668AC]"
                           />
                           <button
                             type="button"
                             onClick={() => void saveEdit(c.id)}
                             disabled={savingEdit || !editText.trim()}
-                            className="px-3 py-1.5 rounded-sm bg-[#1668AC] text-white text-[12px] font-medium disabled:opacity-40"
+                            className="px-3 py-1.5 rounded-md bg-[#1668AC] text-white text-[12px] font-medium disabled:opacity-40"
                           >
                             Save
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingCommentId(null)}
-                            className="px-2.5 py-1.5 rounded-sm text-[12px] text-[#4B5563] hover:bg-black/5"
+                            className="px-2.5 py-1.5 rounded-md text-[12px] text-[#4B5563] hover:bg-black/5"
                           >
                             Cancel
                           </button>

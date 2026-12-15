@@ -136,7 +136,7 @@ export function ActivityHistory({
               {viewing.actorName ?? "System"} · {formatDateTime(viewing.createdAt)}
             </div>
             {viewing.body ? (
-              <pre className="whitespace-pre-wrap font-sans text-[13px] text-[#374151] bg-[#F6F7F8] border border-[#E9ECEF] p-3 max-h-[50vh] overflow-auto">
+              <pre className="whitespace-pre-wrap font-sans text-[13px] text-[#374151] bg-[#F6F7F8] border border-[#E9ECEF] rounded-md p-3 max-h-[50vh] overflow-auto">
                 {viewing.body}
               </pre>
             ) : (

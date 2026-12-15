@@ -117,7 +117,8 @@ categories; Service Numbers just lose the link.
 `code` (`CUST-###`), `name`, `industry`, `tier` (`Enterprise`, `Mid-Market`, `SMB`), `status`
 (`Active`, `Onboarding`, `Prospect`, `Inactive`), `contact_name`, `contact_email` (**used for customer
 notification emails and the CM report**), `contact_phone`, `address`, `notes`, `manager_id` (FK users, set
-null — "account manager").
+null — "account manager"), `logo` (text, PNG / JPEG data URL; required for new customers, null on older
+ones; fills the customer logo slot of reports).
 
 #### `business_partners`
 `code` (`PTR-###`), `name`, `partner_type` (`Vendor / Principal`, `System Integrator`, `Reseller`,
@@ -135,7 +136,7 @@ null — "account manager").
 | `service_types` | jsonb `ServiceType[]`, nullable | Any of `Installation`, `Preventive`, `Corrective` (canonical order). "Maintenance" is never stored. Null reads as `[]`. |
 | `sla_tier` | varchar | `24x7 Platinum`, `8x5 Gold`, `Standard`. Informational. |
 | `cm_option` | varchar | `Standard`, `Managed Service`, `Unlimited`. |
-| `status` | varchar | `Active` / `Expiring Soon` / `Expired`. **Never typed**; computed from `end_date`. |
+| `status` | varchar | `Active` / `Expiring Soon` / `Expired` / `Closed`. **Never typed**: `Closed` when `recog_status = 'Recog'`, otherwise computed from `end_date`. |
 | `monthly_fee_idr` (`priceIdr` in code) | bigint | **Total Price Service** = Installation + PM + CM of ticked types. Column keeps its historical name. |
 | `install_price_idr`, `pm_price_idr`, `cm_price_idr` | bigint, nullable | Breakdown. Nullable so old Recycle Bin copies restore. |
 | `pm_count`, `cm_count` | int, nullable | PM amount (visits) / CM amount (tickets), 0–60. `cm_count` is 0 for `Unlimited`. |
@@ -154,6 +155,9 @@ One Corrective and/or one Preventive record per Service Number.
 | `record_code` | `CMR-YYYY-###` or `PMR-YYYY-###`. |
 | `kind` | `corrective` / `preventive`. |
 | `service_number_id` | FK, cascade. Unique `(service_number_id, kind)`. |
+| `status` | `OnGoing` (default) / `BAST` (BAST button, once) / `PO/Closed` (service is Recog). Never typed. |
+| `status_date` | Day the status last changed; null on older rows (read as `created_at`). |
+| `bast_at` | When BAST was pressed; kept so undoing Recog returns the record to BAST. |
 
 ### Maintenance work
 

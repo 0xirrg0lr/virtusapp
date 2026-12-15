@@ -163,10 +163,10 @@ export function PreventiveVisitPanel({
       )}
 
       {completing && (
-        <form onSubmit={complete} className="space-y-3 rounded-sm border border-[#BFD7EA] bg-[#F5F9FD] p-4">
+        <form onSubmit={complete} className="space-y-3 rounded-md border border-[#BFD7EA] bg-[#F5F9FD] p-4">
           <h3 className="text-[13px] font-semibold text-[#2B3036]">Complete {visit.planCode}</h3>
           {openChecks.length > 0 && (
-            <p className="text-[12.5px] text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2">
+            <p className="text-[12.5px] text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-md px-3 py-2">
               {openChecks.length} checklist step(s) not ticked: {openChecks.map((c) => c.label).join(", ")}. Explain in the report, or tick and save them first.
             </p>
           )}
@@ -266,7 +266,7 @@ export function PreventiveVisitPanel({
             </FieldLabel>
           </div>
 
-          <section className="border border-[#D9DEE3]">
+          <section className="border border-[#D9DEE3] rounded-lg overflow-hidden">
             <header className="flex items-center justify-between px-3 py-2 border-b border-[#D9DEE3] bg-[#F6F7F8]">
               <h3 className="text-[13px] font-semibold text-[#2B3036]">
                 Inspection Checklist ({form.checklist.filter((c) => c.done).length}/{form.checklist.length})
@@ -313,7 +313,7 @@ export function PreventiveVisitPanel({
               <button
                 type="button"
                 onClick={addStep}
-                className="px-3 rounded-sm border border-[#C9D0D7] text-[12.5px] font-medium hover:bg-[#EEF1F4] shrink-0 inline-flex items-center gap-1"
+                className="px-3 rounded-md border border-[#C9D0D7] text-[12.5px] font-medium hover:bg-[#EEF1F4] shrink-0 inline-flex items-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" /> Add
               </button>
@@ -329,7 +329,7 @@ export function PreventiveVisitPanel({
 
         {editable && (
           <div className="flex justify-end">
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-45">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-45">
               {saving ? "Saving..." : `Save Preventive ${k}`}
             </button>
           </div>

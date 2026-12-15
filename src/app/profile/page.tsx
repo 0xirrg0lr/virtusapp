@@ -13,7 +13,7 @@ function splitName(full: string): { first: string; last: string } {
 }
 
 const primaryBtn =
-  "h-9 px-4 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium transition-colors disabled:opacity-45";
+  "h-9 px-4 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium transition-colors disabled:opacity-45";
 
 export default function ProfilePage() {
   const { user, refreshAuth } = useAuth();
@@ -98,7 +98,7 @@ export default function ProfilePage() {
         <h1 className="text-[22px] font-bold text-[#2B3036]">Profile Settings</h1>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 max-w-5xl">
-          <form onSubmit={saveName} className="bg-white border border-[#D9DEE3]">
+          <form onSubmit={saveName} className="bg-white border border-[#D9DEE3] rounded-lg overflow-hidden">
             <header className="px-5 py-3 border-b border-[#E9ECEF]">
               <h2 className="text-[14px] font-semibold text-[#2B3036]">Personal information</h2>
             </header>
@@ -140,7 +140,7 @@ export default function ProfilePage() {
             </div>
           </form>
 
-          <form onSubmit={savePassword} className="bg-white border border-[#D9DEE3]">
+          <form onSubmit={savePassword} className="bg-white border border-[#D9DEE3] rounded-lg overflow-hidden">
             <header className="px-5 py-3 border-b border-[#E9ECEF]">
               <h2 className="text-[14px] font-semibold text-[#2B3036]">Change password</h2>
             </header>
@@ -181,7 +181,7 @@ export default function ProfilePage() {
               </div>
               <p className="text-[12px] text-[#6B7280]">At least 8 characters. Changing it signs you out on other devices.</p>
               {passwordError && (
-                <div role="alert" className="rounded-sm border border-[#F3B4B4] bg-[#FEF2F2] px-3 py-2 text-[12.5px] text-[#9F1C1C]">
+                <div role="alert" className="rounded-md border border-[#F3B4B4] bg-[#FEF2F2] px-3 py-2 text-[12.5px] text-[#9F1C1C]">
                   {passwordError}
                 </div>
               )}

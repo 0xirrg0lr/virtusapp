@@ -24,7 +24,7 @@ export function FieldLabel({
 }
 
 export const inputClass =
-  "w-full rounded-sm border border-[#C9D0D7] bg-white px-3 py-2 text-[13px] text-[#2B3036] placeholder:text-[#8A94A0] focus:outline-none focus:border-[#1668AC] transition-colors";
+  "w-full rounded-md border border-[#C9D0D7] bg-white px-3 py-2 text-[13px] text-[#2B3036] placeholder:text-[#8A94A0] focus:outline-none focus:border-[#1668AC] transition-colors";
 
 export function FormActions({
   onCancel,
@@ -42,7 +42,7 @@ export function FormActions({
       <button
         type="button"
         onClick={onCancel}
-        className="px-4 py-2 rounded-sm border border-[#C9D0D7] text-[13px] font-medium text-[#4B5563] hover:bg-[#EEF1F4] transition-colors"
+        className="px-4 py-2 rounded-md border border-[#C9D0D7] text-[13px] font-medium text-[#4B5563] hover:bg-[#EEF1F4] transition-colors"
       >
         Cancel
       </button>
@@ -50,7 +50,7 @@ export function FormActions({
         type="submit"
         disabled={saving || disabled}
         className={cn(
-          "px-4 py-2 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium transition-colors disabled:opacity-45"
+          "px-4 py-2 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium transition-colors disabled:opacity-45"
         )}
       >
         {saving ? "Saving..." : submitLabel}

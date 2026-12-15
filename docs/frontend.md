@@ -16,6 +16,20 @@ Every page is a client component (`"use client"`) rendered inside `AppShell`. Da
 
 Fonts: Inter (`--font-sans`) and JetBrains Mono (`--font-mono`) via `next/font/google`.
 
+### Look: corner radius
+Everything except the login page (which has its own design) uses slightly rounded shapes:
+
+| Shape | Tailwind | Examples |
+|---|---|---|
+| Controls | `rounded-md` (6 px) | inputs, selects, buttons, grid toolbar / pager buttons, notes and info boxes |
+| Panels | `rounded-lg` (8 px) | page sections, `DataGrid` (page variant), dashboard cards and KPI strip, settings / report cards, `RecordModal`, `Dialog`, menus, toasts |
+| Tabs | `rounded-t-md`, active indicator `rounded-t-full` | `GridTabs`, `RecordTabs` |
+| Drawer | `rounded-l-lg` | `RecordModal` drawer |
+
+Panels clip their content with `overflow-hidden` only where nothing inside is sticky or pops out: the record
+page sections, the CM report editor's main sections and non-flush `ChartCard`s (bar tooltips) are left
+unclipped. Use `rounded-md` / `rounded-lg` for new UI rather than `rounded-sm` or square corners.
+
 ### `AuthProvider`
 - On mount: `GET /api/auth/me`, then `GET /api/lookups` (dropdown data + sidebar badges).
 - Wraps `window.fetch` to catch any 401 from `/api/*` (except login/me) → toast "Your session has expired",
@@ -72,7 +86,9 @@ The service-desk table used by every list.
 Features: click-to-sort and a **Multisort** dialog (several sort keys), pager with page size, loading
 skeleton/progress bar, refresh button. Also exports `GridPage` (page wrapper), `GridSelect`, `GridTabs`.
 
-Cells (`grid/cells.tsx`): `Pill` (status badge), `severityTone`, `SegmentProgress`, `stageRatio`, `Mono`.
+Cells (`grid/cells.tsx`): `Pill` (status badge), `severityTone`, `SERVICE_STATUS_TONE` (Active / Expiring
+Soon / Expired / Closed), `RECORD_STATUS_TONE` (OnGoing / BAST / PO/Closed), `SegmentProgress`,
+`stageRatio`, `Mono`.
 
 ### `RecordModal`
 Centered window (default) or right drawer for a record's form.
@@ -95,6 +111,17 @@ editor has neither; Pipeline and Customers use the comments thread.
 `FormFields.tsx`: `FieldLabel`, `inputClass`, `FormActions`. `MoneyInput`: Rupiah text box with thousand
 separators (`15.000.000`), digits only, no spinner, wheel-safe.
 
+`LogoUpload.tsx`: the customer logo box in the customer window (click or drop a picture; preview of the new
+or saved logo). `logoFromFile()` opens any picture the browser can read (PNG, JPEG, WebP, SVG, GIF), shrinks
+it to at most 800 × 320 px and returns a PNG data URL (JPEG on white if the PNG exceeds `MAX_LOGO_CHARS`), so
+the PDF renderer can always print it.
+
+### Service Number window (`components/services/ServiceWindow.tsx`)
+The register / edit form of a Service Number in a `RecordModal`, with its own save logic
+(`POST /api/services` or `PATCH /api/services/:id`). Props: `open`, `service` (null = new),
+`suggestedNumber`, `onClose`, `onSaved`, `onDelete` (offered only when given). Used by the Service Numbers
+page and as the pop-up on a record's General Info, so both always show the same form.
+
 ### Records & history
 - `records/ActivityHistory.tsx`: timeline grid for an entity (`GET /api/activities`), add note, delete own note.
 - `useOpenFromLink(items, open)`: handles `?open=<id>` deep links and the `vms:open-record` event from the bell.
@@ -102,9 +129,9 @@ separators (`15.000.000`), digits only, no spinner, wheel-safe.
 ### Maintenance record UI (`components/maintenance/`)
 | Component | Role |
 |---|---|
-| `RecordPage` | Full page for one Corrective/Preventive record: header, `RecordTabs` (`General Info`, `CM k`/`Preventive k`, locked tabs greyed), `?tab=` in the URL, `?open=<item id>` jumps to that item's tab. |
+| `RecordPage` | Full page for one Corrective/Preventive record: header (with the record Status pill), `RecordTabs` (`General Info`, `CM k`/`Preventive k`, locked tabs greyed), `?tab=` in the URL, `?open=<item id>` jumps to that item's tab. |
 | `RecordTabs`, `LockedNotice` | Tab strip and the "locked until …" message. |
-| `GeneralInfo` | Read-only service info, link to the Service Number, finished tickets with CM report download. |
+| `GeneralInfo` | Read-only service info; the Service Number opens `ServiceWindow` as a pop-up (save → `onChanged` reloads the record); record **Status** and **Date**; the **BAST** button (top right; confirm → `POST …/records/:id/bast`, disabled once the record is not OnGoing); finished tickets with CM report download. |
 | `CorrectiveTicketPanel` | One CM tab: log form, ticket-count dialog, Update Ticket, Resolved (→ report page), Close/Reopen inline, delete, SLA countdown, `ActivityHistory`. Exports `correctiveTabs`, `reportPagePath`, `reportPdfPath`. |
 | `PreventiveVisitPanel` | One Preventive tab: visit form, checklist, Complete visit (warns about unticked steps, optional customer email), `ActivityHistory`. |
 | `CmReportEditor` | The CM report page (below). |

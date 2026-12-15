@@ -32,7 +32,7 @@ export function RecordTabs({ tabs, value, onChange }: { tabs: RecordTab[]; value
             onClick={() => onChange(t.key)}
             title={t.locked ? "Locked until the previous one is finished" : undefined}
             className={cn(
-              "relative shrink-0 px-4 py-2.5 text-left transition-colors",
+              "relative shrink-0 px-4 py-2.5 rounded-t-md text-left transition-colors",
               active ? "bg-white" : "hover:bg-[#F6F7F8]",
               t.locked && !active && "opacity-60"
             )}
@@ -49,7 +49,7 @@ export function RecordTabs({ tabs, value, onChange }: { tabs: RecordTab[]; value
               {t.label}
             </span>
             {t.hint && <span className="block text-[11px] text-[#6B7280] whitespace-nowrap">{t.hint}</span>}
-            {active && <span className="absolute left-0 right-0 -bottom-px h-[3px] bg-[#1668AC]" />}
+            {active && <span className="absolute left-0 right-0 -bottom-px h-[3px] rounded-t-full bg-[#1668AC]" />}
           </button>
         );
       })}
@@ -60,7 +60,7 @@ export function RecordTabs({ tabs, value, onChange }: { tabs: RecordTab[]; value
 /** Grey banner on a locked tab. */
 export function LockedNotice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-sm border border-[#D9DEE3] bg-[#F3F4F6] px-3.5 py-2.5 text-[12.5px] text-[#4B5563]">
+    <div className="flex items-start gap-2 rounded-md border border-[#D9DEE3] bg-[#F3F4F6] px-3.5 py-2.5 text-[12.5px] text-[#4B5563]">
       <Lock className="w-4 h-4 mt-px shrink-0 text-[#6B7280]" />
       <span>{children}</span>
     </div>

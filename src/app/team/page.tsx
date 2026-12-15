@@ -526,7 +526,7 @@ export default function TeamRbacPage() {
         )}
 
         {tab === "scopes" && (
-          <section className="bg-white border border-[#D9DEE3] flex flex-col min-w-0">
+          <section className="bg-white border border-[#D9DEE3] rounded-lg overflow-hidden flex flex-col min-w-0">
             <div className="px-4 pt-3 flex items-baseline gap-2">
               <h2 className="text-[16px] font-semibold text-[#2B3036]">Scopes</h2>
               <span className="text-[12.5px] text-[#6B7280]">
@@ -591,7 +591,7 @@ export default function TeamRbacPage() {
                                   aria-pressed={active}
                                   aria-label={`${active ? "Revoke" : "Grant"} ${p.key} for ${role.name}`}
                                   className={cn(
-                                    "w-5 h-5 inline-flex items-center justify-center border",
+                                    "w-5 h-5 rounded inline-flex items-center justify-center border",
                                     active ? "bg-[#1668AC] border-[#1668AC] text-white" : "bg-white border-[#B7C0C9] text-transparent hover:border-[#1668AC]",
                                     !can("rbac:manage") && "cursor-default"
                                   )}
@@ -717,7 +717,7 @@ export default function TeamRbacPage() {
             {(lookups?.products ?? []).length === 0 ? (
               <p className="text-[12.5px] text-[#6B7280]">No products yet: add them in Products &amp; Solutions.</p>
             ) : (
-              <div className="max-h-44 overflow-auto rounded-sm border border-[#D9DEE3] divide-y divide-[#EEF1F4]">
+              <div className="max-h-44 overflow-auto rounded-md border border-[#D9DEE3] divide-y divide-[#EEF1F4]">
                 {(lookups?.products ?? []).map((p) => {
                   const checked = userForm.productIds.includes(p.id);
                   return (

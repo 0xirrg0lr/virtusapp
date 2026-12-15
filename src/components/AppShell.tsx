@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   title={compact ? item.label : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    "relative flex items-center gap-3 rounded-sm text-[13.5px] transition-colors",
+                    "relative flex items-center gap-3 rounded-md text-[13.5px] transition-colors",
                     compact ? "justify-center h-10" : "px-3 py-2.5",
                     active
                       ? "bg-white/[0.14] text-white font-medium"
@@ -196,7 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             onClick={toggleSidebar}
             aria-label="Toggle navigation"
-            className="w-10 h-10 rounded-sm flex items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#2B3036]"
+            className="w-10 h-10 rounded-md flex items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#2B3036]"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -214,12 +214,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex items-center gap-1 sm:gap-2">
           {can("events:read") && (
-            <Link href="/events" title="Event schedule" className="hidden sm:flex w-10 h-10 rounded-sm items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
+            <Link href="/events" title="Event schedule" className="hidden sm:flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
               <CalendarDays className="w-5 h-5" />
             </Link>
           )}
           {can("users:read") && (
-            <Link href="/team" title="User Management" className="hidden sm:flex w-10 h-10 rounded-sm items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
+            <Link href="/team" title="User Management" className="hidden sm:flex w-10 h-10 rounded-md items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#1668AC]">
               <Users className="w-5 h-5" />
             </Link>
           )}
@@ -229,7 +229,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
-              className="flex items-center gap-2.5 h-10 pl-1.5 pr-2.5 rounded-sm border border-[#C9D0D7] hover:bg-[#EEF1F4]"
+              className="flex items-center gap-2.5 h-10 pl-1.5 pr-2.5 rounded-md border border-[#C9D0D7] hover:bg-[#EEF1F4]"
             >
               <span
                 className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-white"
@@ -244,7 +244,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <ChevronDown className="w-4 h-4 text-[#6B7280]" />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-sm border border-[#E2E8F0] bg-white text-[#0F172A] shadow-lg py-1.5 z-40">
+              <div className="absolute right-0 mt-2 w-56 rounded-lg overflow-hidden border border-[#E2E8F0] bg-white text-[#0F172A] shadow-lg py-1.5 z-40">
                 <div className="px-3.5 py-2 border-b border-[#F1F5F9]">
                   <div className="text-[13px] font-medium truncate">{user.name}</div>
                   <div className="text-[11.5px] text-[#64748B] truncate">{user.email}</div>

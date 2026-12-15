@@ -3,7 +3,7 @@ import { deleteCustomer, updateCustomer } from "@/server/services/customers";
 import { customerCreateSchema } from "@/shared/schemas";
 
 export const PATCH = route("customers:write", async ({ req, params }) => {
-  const input = await parseBody(req, customerCreateSchema.partial(), "Invalid customer update");
+  const input = await parseBody(req, customerCreateSchema.partial());
   return { item: await updateCustomer(idParam(params), input) };
 });
 

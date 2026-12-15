@@ -15,7 +15,7 @@ import type { AuthenticatedUser } from "@/lib/auth";
 import { sendAlertEmail } from "@/lib/mailer";
 import { escapeCsvCell, formatCurrency } from "@/lib/utils";
 import { serialize } from "@/server/http";
-import { serviceStatus } from "@/shared/serviceRules";
+import { serviceStatusOf } from "@/shared/serviceRules";
 import { reportEmailSchema } from "@/shared/schemas";
 import type { z } from "zod";
 
@@ -27,7 +27,7 @@ async function loadReportData() {
     db.select().from(pocRecords).orderBy(desc(pocRecords.createdAt)),
     db.select().from(pipelineDeals).orderBy(desc(pipelineDeals.createdAt)),
     db.select().from(serviceNumbers).orderBy(serviceNumbers.endDate),
-    db.select().from(customers),
+    db.select({ id: customers.id }).from(customers),
     db.select().from(emailAlertLogs).orderBy(desc(emailAlertLogs.sentAt)).limit(25),
   ]);
   return { cm, pm, imp, poc, deals, srv, cust, alertLogs };
@@ -81,7 +81,7 @@ export async function buildReportCsv(scope: string): Promise<string> {
           "Service Number",
           r.serviceNumber,
           r.title,
-          serviceStatus(r.endDate),
+          serviceStatusOf(r),
           r.slaTier,
           formatCurrency(r.priceIdr),
           new Date(r.endDate).toISOString().slice(0, 10),

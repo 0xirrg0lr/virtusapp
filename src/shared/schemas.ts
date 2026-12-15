@@ -33,6 +33,7 @@ import {
   SLA_TIERS,
   CM_OPTIONS,
   SESSION_TIMEOUT_OPTIONS,
+  MAX_LOGO_CHARS,
 } from "./constants";
 
 export const loginSchema = z.object({
@@ -153,6 +154,13 @@ export const pipelineCreateSchema = z.object({
   ownerId: z.number().int().positive().optional().nullable(),
 });
 
+/** A customer's logo: a PNG or JPEG picture as a data URL (what reports can print). */
+export const logoSchema = z
+  .string({ required_error: "Upload the customer's logo first", invalid_type_error: "Upload the customer's logo first" })
+  .min(1, "Upload the customer's logo first")
+  .max(MAX_LOGO_CHARS, "The logo picture is too large: use a smaller one (under 1 MB)")
+  .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/, "The logo must be a PNG or JPEG picture");
+
 export const customerCreateSchema = z.object({
   name: z.string().min(2).max(160),
   industry: z.string().min(2).max(100),
@@ -164,6 +172,8 @@ export const customerCreateSchema = z.object({
   address: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   managerId: z.number().int().positive().optional().nullable(),
+  /** Required for a new customer; when editing it can be replaced but not removed. */
+  logo: logoSchema,
 });
 
 export const partnerCreateSchema = z.object({

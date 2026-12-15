@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { DataGrid, GridPage, GridSelect, type GridColumn } from "@/components/grid/DataGrid";
 import { DetailList } from "@/components/grid/DetailPane";
-import { Mono, Pill, severityTone } from "@/components/grid/cells";
+import { Mono, Pill, RECORD_STATUS_TONE, severityTone } from "@/components/grid/cells";
 import { useAuth } from "@/components/AuthProvider";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { slaInfo, type SlaState } from "@/shared/sla";
@@ -116,7 +116,14 @@ export default function CorrectivePage() {
           <span className="text-[#6B7280]">{r.used === 0 ? "No tickets yet" : "All finished"}</span>
         ),
     },
-    { key: "status", header: "Status", width: 110, value: (r) => r.current?.status ?? "" },
+    {
+      key: "status",
+      header: "Status",
+      width: 120,
+      render: (r) => <Pill tone={RECORD_STATUS_TONE[r.status]}>{r.status}</Pill>,
+    },
+    { key: "statusDate", header: "Date", width: 115, value: (r) => r.statusDate.slice(0, 10), render: (r) => formatDate(r.statusDate) },
+    { key: "itemStatus", header: "Ticket Status", width: 120, value: (r) => r.current?.status ?? "" },
     {
       key: "priority",
       header: "Priority",
@@ -174,6 +181,7 @@ export default function CorrectivePage() {
                 ["Partner", r.service.partnerName],
                 ["Product", r.service.productName],
                 ["Tickets", `${r.used} of ${r.quota} logged · ${r.done} resolved / closed`],
+                ["Status", `${r.status} · ${formatDate(r.statusDate)}`],
                 ["Current Ticket", r.current ? `${r.current.ticketCode} · ${r.current.status}` : "—"],
                 ["PIC", r.service.picName],
                 ["Contract", `${formatDate(r.service.startDate)} – ${formatDate(r.service.endDate)}`],

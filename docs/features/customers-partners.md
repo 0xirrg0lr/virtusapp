@@ -16,6 +16,13 @@
 | Contact name / **email** / phone | Email is required and is **the address customer notifications go to** (Resolve, PM report, Go-Live, POC decision, CM report). |
 | Address, Notes | |
 | Account manager | `manager_id`, defaults to the creator. |
+| **Logo** | `logo`: a PNG / JPEG data URL (≤ `MAX_LOGO_CHARS`, must decode with `decodeImage()`). **Required for a new customer**; when editing it can be replaced but not removed. Customers added before logos existed have none (the grid shows *Missing*). |
+
+The window's `LogoUpload` shrinks any picture the browser can open (PNG, JPEG, WebP, SVG, GIF) to at most
+800 × 320 px and stores it as PNG (JPEG on white if that is still too large). Reports take the customer
+logo from here: the CM report's customer logo slot is filled automatically (see Corrective Maintenance).
+The list leaves the logo out and returns `hasLogo`; `GET /api/customers/:id/logo` (`customers:read`) serves
+the picture.
 
 The list adds `serviceCount` and `commentCount`. Customers have a simple comments thread and an Activity
 History entity type (`customer`). Grid: New, Open, Delete, *My Accounts* (manager = me).

@@ -1,7 +1,19 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import type { RecordStatus, ServiceStatus } from "@/shared/constants";
 
-type PillTone = "critical" | "high" | "normal" | "low" | "done";
+export type PillTone = "critical" | "high" | "normal" | "low" | "done";
+
+/** Service Number status: Closed (Recog) is blue like a finished item. */
+export const SERVICE_STATUS_TONE: Record<ServiceStatus, PillTone> = {
+  Active: "normal",
+  "Expiring Soon": "high",
+  Expired: "critical",
+  Closed: "done",
+};
+
+/** Corrective / Preventive record status: OnGoing → BAST → PO/Closed. */
+export const RECORD_STATUS_TONE: Record<RecordStatus, PillTone> = { OnGoing: "normal", BAST: "high", "PO/Closed": "done" };
 
 const PILL: Record<PillTone, string> = {
   critical: "bg-[#FFD0D0] text-[#9F1C1C]",

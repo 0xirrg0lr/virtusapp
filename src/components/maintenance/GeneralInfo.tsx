@@ -1,16 +1,17 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { Download, FileText, Link2 } from "lucide-react";
-import { Pill } from "@/components/grid/cells";
+import { Check, Download, FileSignature, FileText, Link2 } from "lucide-react";
+import { Pill, RECORD_STATUS_TONE, SERVICE_STATUS_TONE } from "@/components/grid/cells";
 import { correctiveTabs, reportPagePath, reportPdfPath } from "@/components/maintenance/CorrectiveTicketPanel";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import { ServiceWindow } from "@/components/services/ServiceWindow";
+import { useConfirm } from "@/components/ConfirmProvider";
+import { useToast } from "@/components/ToastProvider";
+import { cn, formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { isCorrectiveDone } from "@/shared/constants";
 import { serviceTypeSummary } from "@/shared/serviceRules";
 import type { CorrectiveItem, MaintenanceRecordBase } from "@/shared/types";
-
-const STATUS_TONE = { Active: "normal", "Expiring Soon": "high", Expired: "critical" } as const;
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -23,7 +24,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 /**
  * General Info tab of a Corrective / Preventive record: where it comes from (its Service Number, which
- * opens for editing, and what it is linked to) and progress.
+ * opens for editing in a pop-up on this page), progress, and the record's Status (OnGoing → BAST →
+ * PO/Closed) with the day it last changed. The BAST button moves an OnGoing record to BAST, once.
  */
 export function GeneralInfo({
   record,
@@ -32,6 +34,7 @@ export function GeneralInfo({
   tickets = [],
   canWrite,
   onOpenTab,
+  onChanged,
 }: {
   record: MaintenanceRecordBase;
   used: number;
@@ -41,7 +44,13 @@ export function GeneralInfo({
   canWrite: boolean;
   /** Switch to the tab of a ticket (Completed Corrective Maintenance). */
   onOpenTab?: (sequence: number) => void;
+  /** Reload the record (after BAST or a Service Number edit). */
+  onChanged: () => Promise<void> | void;
 }) {
+  const { notify } = useToast();
+  const confirm = useConfirm();
+  const [serviceOpen, setServiceOpen] = useState(false);
+  const [bastSaving, setBastSaving] = useState(false);
   const s = record.service;
   const corrective = record.kind === "corrective";
   const noun = corrective ? "Corrective" : "Preventive";
@@ -49,34 +58,83 @@ export function GeneralInfo({
   const tabNoun = corrective ? "CM" : "Preventive";
   const unit = corrective ? "ticket" : "visit";
   const amountLabel = corrective ? "CM Amount" : "PM Amount";
+  const bastDone = record.status !== "OnGoing";
+
+  const serviceLink = (className: string) => (
+    <button type="button" onClick={() => setServiceOpen(true)} className={className} title={`Open ${s.serviceNumber}`}>
+      {s.serviceNumber}
+    </button>
+  );
+
+  const pressBast = async () => {
+    const ok = await confirm({
+      title: "BAST",
+      message: `Set ${record.recordCode} to BAST? The Status changes from OnGoing to BAST with today's date, and it can't be changed back.`,
+      confirmLabel: "Set to BAST",
+    });
+    if (!ok) return;
+    setBastSaving(true);
+    try {
+      const res = await fetch(`/api/maintenance/${record.kind}/records/${record.id}/bast`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        notify(data.error || "Failed to set BAST", "error");
+        return;
+      }
+      notify(`${record.recordCode} is now BAST`);
+      await onChanged();
+    } finally {
+      setBastSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-2.5 rounded-sm border border-[#BFD7EA] bg-[#EEF5FB] px-4 py-3 text-[13px] text-[#1F3B57]">
-        <Link2 className="w-4 h-4 mt-0.5 shrink-0 text-[#1668AC]" />
-        <div className="space-y-1">
-          <p>
-            <strong>{record.recordCode}</strong> belongs to Service Number{" "}
-            <Link href={`/services?open=${s.id}`} className="font-semibold text-[#1668AC] underline underline-offset-2">
-              {s.serviceNumber}
-            </Link>
-            . It was created automatically when <em>Maintenance → {noun}</em> was ticked on that service.
-          </p>
-          <p>
-            Customer, partner, product and the number of {tabNoun} tabs ({amountLabel}: {record.unlimited ? "Unlimited" : record.quota}) come
-            from the Service Number: change them there. Each {tabNoun} tab opens once the one before it is {corrective ? "resolved or closed" : "completed"}.
-          </p>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3 rounded-md border border-[#BFD7EA] bg-[#EEF5FB] px-4 py-3 text-[13px] text-[#1F3B57]">
+        <div className="flex min-w-0 flex-1 basis-[420px] items-start gap-2.5">
+          <Link2 className="w-4 h-4 mt-0.5 shrink-0 text-[#1668AC]" />
+          <div className="space-y-1">
+            <p>
+              <strong>{record.recordCode}</strong> belongs to Service Number{" "}
+              {serviceLink("font-semibold text-[#1668AC] underline underline-offset-2 hover:text-[#0F4F86]")}. It was created automatically when{" "}
+              <em>Maintenance → {noun}</em> was ticked on that service.
+            </p>
+            <p>
+              Customer, partner, product and the number of {tabNoun} tabs ({amountLabel}: {record.unlimited ? "Unlimited" : record.quota}) come
+              from the Service Number: click it to change them. Each {tabNoun} tab opens once the one before it is{" "}
+              {corrective ? "resolved or closed" : "completed"}.
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => void pressBast()}
+          disabled={bastDone || bastSaving || !canWrite}
+          title={
+            record.status === "BAST"
+              ? `BAST since ${formatDate(record.statusDate)}`
+              : record.status === "PO/Closed"
+                ? "Closed: the Service Number is Recog"
+                : canWrite
+                  ? "Change the Status from OnGoing to BAST"
+                  : "You can't change maintenance records"
+          }
+          className={cn(
+            "ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-4 text-[13px] font-semibold",
+            bastDone
+              ? "cursor-not-allowed border border-[#C9D0D7] bg-white text-[#8A94A0]"
+              : "bg-[#1668AC] text-white hover:bg-[#0F4F86] disabled:cursor-not-allowed disabled:opacity-50"
+          )}
+        >
+          {record.bastAt ? <Check className="w-4 h-4" /> : <FileSignature className="w-4 h-4" />}
+          {bastSaving ? "Saving..." : "BAST"}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-10">
         <dl>
           <Row label="Record">{record.recordCode}</Row>
-          <Row label="Service Number">
-            <Link href={`/services?open=${s.id}`} className="text-[#1668AC] hover:underline">
-              {s.serviceNumber}
-            </Link>
-          </Row>
+          <Row label="Service Number">{serviceLink("text-[#1668AC] hover:underline")}</Row>
           <Row label="PID">{s.pid}</Row>
           <Row label="Service Name">{s.title}</Row>
           <Row label="Customer">{s.customerName}</Row>
@@ -89,7 +147,7 @@ export function GeneralInfo({
           <Row label="Contract">
             <span className="inline-flex flex-wrap items-center gap-2">
               {formatDate(s.startDate)} – {formatDate(s.endDate)}
-              <Pill tone={STATUS_TONE[s.status]}>{s.status}</Pill>
+              <Pill tone={SERVICE_STATUS_TONE[s.status]}>{s.status}</Pill>
             </span>
           </Row>
           <Row label="SLA Tier">{s.slaTier}</Row>
@@ -109,11 +167,16 @@ export function GeneralInfo({
             {used} {record.unlimited ? "" : `of ${record.quota} `}
             {corrective ? "used" : "planned"} · {done} {corrective ? "resolved / closed" : "completed"}
           </Row>
+          <Row label="Status">
+            <Pill tone={RECORD_STATUS_TONE[record.status]}>{record.status}</Pill>
+          </Row>
+          <Row label="Date">{formatDate(record.statusDate)}</Row>
         </dl>
       </div>
 
       {corrective && <CompletedCorrective recordId={record.id} tickets={tickets} canWrite={canWrite} onOpenTab={onOpenTab} />}
 
+      <ServiceWindow open={serviceOpen} service={s} onClose={() => setServiceOpen(false)} onSaved={onChanged} />
     </div>
   );
 }
@@ -140,11 +203,11 @@ function CompletedCorrective({
         <span className="text-[12px] text-[#6B7280]">Resolved or closed tickets and their CM report (PDF)</span>
       </div>
       {finished.length === 0 ? (
-        <p className="rounded-sm border border-dashed border-[#D9DEE3] px-4 py-3 text-[12.5px] text-[#6B7280]">
+        <p className="rounded-md border border-dashed border-[#D9DEE3] px-4 py-3 text-[12.5px] text-[#6B7280]">
           No corrective ticket is finished yet. Press <strong>Resolved</strong> on a CM tab to fill in its CM report.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-sm border border-[#D9DEE3]">
+        <div className="overflow-x-auto rounded-md border border-[#D9DEE3]">
           <table className="min-w-full border-collapse">
             <thead className="bg-[#F6F7F8] border-b border-[#D9DEE3]">
               <tr>
@@ -186,7 +249,7 @@ function CompletedCorrective({
                           href={reportPdfPath(t.id)}
                           download
                           title={`${report.pdfFileName ?? "CM report"}${report.pdfPages ? ` · ${report.pdfPages} pages` : ""}`}
-                          className="inline-flex items-center gap-1.5 rounded-sm bg-[#1668AC] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#0F4F86]"
+                          className="inline-flex items-center gap-1.5 rounded-md bg-[#1668AC] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#0F4F86]"
                         >
                           <Download className="w-3.5 h-3.5" /> Download
                         </a>

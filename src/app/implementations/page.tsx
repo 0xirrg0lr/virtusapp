@@ -499,7 +499,7 @@ export default function ImplementationsPage() {
           )}
 
           {/* Milestones */}
-          <section className="border border-[#D9DEE3]">
+          <section className="border border-[#D9DEE3] rounded-lg overflow-hidden">
             <header className="flex items-center justify-between px-3 py-2 border-b border-[#D9DEE3] bg-[#F6F7F8]">
               <h3 className="text-[13px] font-semibold text-[#2B3036]">
                 Milestones ({form.milestones.filter((m) => m.completed).length}/{form.milestones.length})
@@ -551,7 +551,7 @@ export default function ImplementationsPage() {
                 <button
                   type="button"
                   onClick={addMilestone}
-                  className="px-3 rounded-sm border border-[#C9D0D7] text-[12.5px] font-medium hover:bg-[#EEF1F4] shrink-0 inline-flex items-center gap-1"
+                  className="px-3 rounded-md border border-[#C9D0D7] text-[12.5px] font-medium hover:bg-[#EEF1F4] shrink-0 inline-flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
@@ -574,7 +574,7 @@ export default function ImplementationsPage() {
         <form onSubmit={submitGoLive} className="space-y-3">
           {goingLive && <p className="text-[13px] text-[#4B5563]">{goingLive.title}</p>}
           {(openMilestones.length > 0 || goingLive?.blockers) && (
-            <p className="text-[12.5px] text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2">
+            <p className="text-[12.5px] text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-md px-3 py-2">
               {openMilestones.length > 0 && `${openMilestones.length} milestone(s) still open: ${openMilestones.map((m) => m.title).join(", ")}. `}
               {goingLive?.blockers && `Open blocker: ${goingLive.blockers}. `}
               Going live closes them — mention it in the handover.

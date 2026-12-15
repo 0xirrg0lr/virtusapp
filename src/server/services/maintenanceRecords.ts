@@ -3,7 +3,7 @@
 // tab per ticket / visit — CM 1..N, Preventive 1..N, where N is the CM / PM amount on the service
 // (CM Option Unlimited: the tabs used so far plus one). A tab is locked until the one before it is
 // finished (Resolved / Closed, or Completed).
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ne, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
   businessPartners,
@@ -19,7 +19,14 @@ import {
   users,
 } from "@/db";
 import { badRequest, notFound, serialize } from "@/server/http";
-import { MAINTENANCE_RECORD_PREFIX, isCorrectiveDone, isUnlimitedCm, type MaintenanceKind, type ServiceType } from "@/shared/constants";
+import {
+  MAINTENANCE_RECORD_PREFIX,
+  isCorrectiveDone,
+  isUnlimitedCm,
+  type MaintenanceKind,
+  type RecordStatus,
+  type ServiceType,
+} from "@/shared/constants";
 import type {
   CorrectiveItem,
   CorrectiveRecordDetail,
@@ -72,6 +79,8 @@ async function recordBases(where: SQL | undefined): Promise<MaintenanceRecordBas
     serialize({
       ...record,
       kind: record.kind as MaintenanceKind,
+      status: record.status as RecordStatus,
+      statusDate: record.statusDate ?? record.createdAt,
       quota: (record.kind === "corrective" ? service.cmCount : service.pmCount) ?? 0,
       unlimited: record.kind === "corrective" && isUnlimitedCm(service.cmOption),
       service: { ...presentService(service), ...refs },
@@ -190,6 +199,7 @@ export async function ensureRecord(kind: MaintenanceKind, service: ServiceRow): 
     .limit(1);
   if (existing) return { record: existing, created: false };
   const seq = await nextSequence(maintenanceRecords.id);
+  const now = new Date();
   const [record] = await db
     .insert(maintenanceRecords)
     .values({
@@ -197,9 +207,55 @@ export async function ensureRecord(kind: MaintenanceKind, service: ServiceRow): 
       recordCode: nextFormattedCode(MAINTENANCE_RECORD_PREFIX[kind], seq),
       kind,
       serviceNumberId: service.id,
+      // A service that is already Recog gets its record closed from the start.
+      status: service.recogStatus === "Recog" ? "PO/Closed" : "OnGoing",
+      statusDate: now,
+      createdAt: now,
+      updatedAt: now,
     })
     .returning();
   return { record, created: true };
+}
+
+// ---- Status: OnGoing → BAST → PO/Closed ----------------------------------------------
+
+/** The BAST button: OnGoing → BAST, once. The Date becomes today. */
+export async function markBast(kind: MaintenanceKind, id: number): Promise<MaintenanceRecordBase> {
+  const before = await recordBase(id, kind);
+  if (before.status === "BAST") throw badRequest(`${before.recordCode} is already BAST`);
+  if (before.status !== "OnGoing") throw badRequest(`${before.recordCode} is ${before.status}: BAST is no longer possible`);
+  const now = new Date();
+  const [updated] = await db
+    .update(maintenanceRecords)
+    .set({ status: "BAST", statusDate: now, bastAt: now, updatedAt: now })
+    // Only from OnGoing, so two clicks at once can't both go through.
+    .where(and(eq(maintenanceRecords.id, id), eq(maintenanceRecords.status, "OnGoing")))
+    .returning({ id: maintenanceRecords.id });
+  if (!updated) throw badRequest(`${before.recordCode} has just changed status: reload the page`);
+  return recordBase(id, kind);
+}
+
+/**
+ * The Service Number's Recog decides whether its records are closed: Recog → PO/Closed (Date = today);
+ * back to Not Recog → BAST if the BAST button had been pressed, otherwise OnGoing. Returns how many
+ * records changed.
+ */
+export async function syncRecordStatuses(serviceId: number, recogStatus: string): Promise<number> {
+  const now = new Date();
+  const forService = eq(maintenanceRecords.serviceNumberId, serviceId);
+  const changed =
+    recogStatus === "Recog"
+      ? await db
+          .update(maintenanceRecords)
+          .set({ status: "PO/Closed", statusDate: now, updatedAt: now })
+          .where(and(forService, ne(maintenanceRecords.status, "PO/Closed")))
+          .returning({ id: maintenanceRecords.id })
+      : await db
+          .update(maintenanceRecords)
+          .set({ status: sql`case when ${maintenanceRecords.bastAt} is not null then 'BAST' else 'OnGoing' end`, statusDate: now, updatedAt: now })
+          .where(and(forService, eq(maintenanceRecords.status, "PO/Closed")))
+          .returning({ id: maintenanceRecords.id });
+  return changed.length;
 }
 
 /**

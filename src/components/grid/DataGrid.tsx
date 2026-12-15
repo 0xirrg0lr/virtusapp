@@ -97,8 +97,8 @@ function compare(a: string | number | null | undefined, b: string | number | nul
 }
 
 const toolbarBtn =
-  "h-8 px-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.02em] whitespace-nowrap transition-colors disabled:text-[#A7B0BA] disabled:cursor-not-allowed";
-const iconBtn = "h-8 w-8 flex items-center justify-center text-[#1668AC] hover:text-[#0F4F86] hover:bg-[#EDF2F6] disabled:opacity-40";
+  "h-8 px-2 rounded-md inline-flex items-center gap-1.5 text-[12.5px] font-semibold uppercase tracking-[0.02em] whitespace-nowrap transition-colors disabled:text-[#A7B0BA] disabled:cursor-not-allowed";
+const iconBtn = "h-8 w-8 rounded-md flex items-center justify-center text-[#1668AC] hover:text-[#0F4F86] hover:bg-[#EDF2F6] disabled:opacity-40";
 
 export function DataGrid<T>({
   title,
@@ -228,7 +228,7 @@ export function DataGrid<T>({
     <section
       className={cn(
         "bg-white flex flex-col min-w-0",
-        variant !== "embedded" && "border border-[#D9DEE3]",
+        variant !== "embedded" && "border border-[#D9DEE3] rounded-lg overflow-hidden",
         isPage && "shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
       )}
     >
@@ -275,7 +275,7 @@ export function DataGrid<T>({
                     setPage(0);
                   }}
                   placeholder={searchPlaceholder}
-                  className="h-8 w-56 pl-7 pr-2 border border-[#C9D0D7] text-[12.5px] text-[#2B3036] placeholder:text-[#8A94A0] focus:outline-none focus:border-[#1668AC]"
+                  className="h-8 w-56 pl-7 pr-2 rounded-md border border-[#C9D0D7] text-[12.5px] text-[#2B3036] placeholder:text-[#8A94A0] focus:outline-none focus:border-[#1668AC]"
                 />
               </label>
             )}
@@ -339,7 +339,7 @@ export function DataGrid<T>({
                 <tr key={`sk-${i}`} className={i % 2 === 1 ? "bg-[#F6F7F8]" : "bg-white"}>
                   {columns.map((c) => (
                     <td key={c.key} className="px-3 h-11">
-                      <div className="skeleton h-3 rounded-sm" style={{ width: `${45 + ((i * 7 + c.key.length * 5) % 45)}%` }} />
+                      <div className="skeleton h-3 rounded-md" style={{ width: `${45 + ((i * 7 + c.key.length * 5) % 45)}%` }} />
                     </td>
                   ))}
                 </tr>
@@ -406,7 +406,7 @@ export function DataGrid<T>({
                 setPageSize(Number(e.target.value));
                 setPage(0);
               }}
-              className="h-7 w-28 px-1.5 border border-[#C9D0D7] bg-white focus:outline-none focus:border-[#1668AC]"
+              className="h-7 w-28 px-1.5 rounded-md border border-[#C9D0D7] bg-white focus:outline-none focus:border-[#1668AC]"
             >
               {[25, 50, 100].map((n) => (
                 <option key={n} value={n}>
@@ -426,7 +426,7 @@ export function DataGrid<T>({
                   const n = Number(e.target.value);
                   if (Number.isFinite(n) && n >= 1 && n <= pageCount) setPage(n - 1);
                 }}
-                className="h-7 w-10 px-1.5 border border-[#C9D0D7] text-center tabular-nums focus:outline-none focus:border-[#1668AC]"
+                className="h-7 w-10 px-1.5 rounded-md border border-[#C9D0D7] text-center tabular-nums focus:outline-none focus:border-[#1668AC]"
                 aria-label="Page number"
               />
               of {pageCount}
@@ -510,7 +510,7 @@ function MultisortPicker({
               value={l.key}
               onChange={(e) => update(i, { key: e.target.value })}
               aria-label={i === 0 ? "Sort by column" : `Then by column ${i}`}
-              className="h-8 px-2 border border-[#C9D0D7] bg-white text-[13px] focus:outline-none focus:border-[#1668AC]"
+              className="h-8 px-2 rounded-md border border-[#C9D0D7] bg-white text-[13px] focus:outline-none focus:border-[#1668AC]"
             >
               <option value="">Select a column…</option>
               {options.map((c) => (
@@ -523,7 +523,7 @@ function MultisortPicker({
               type="button"
               onClick={() => update(i, { dir: l.dir === "asc" ? "desc" : "asc" })}
               title={l.dir === "asc" ? "Ascending (click for descending)" : "Descending (click for ascending)"}
-              className="h-8 px-2 inline-flex items-center gap-1 text-[12px] text-[#2B3036] hover:bg-[#EDF2F6]"
+              className="h-8 px-2 rounded-md inline-flex items-center gap-1 text-[12px] text-[#2B3036] hover:bg-[#EDF2F6]"
             >
               {l.dir === "asc" ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />}
               {l.dir === "asc" ? "A→Z" : "Z→A"}
@@ -533,7 +533,7 @@ function MultisortPicker({
               onClick={() => setLevels((ls) => [...ls.slice(0, i + 1), { key: "", dir: "asc" }, ...ls.slice(i + 1)])}
               disabled={levels.length >= columns.length}
               aria-label="Add sort level"
-              className="h-8 w-8 flex items-center justify-center text-[#1668AC] hover:bg-[#EDF2F6] disabled:opacity-30"
+              className="h-8 w-8 rounded-md flex items-center justify-center text-[#1668AC] hover:bg-[#EDF2F6] disabled:opacity-30"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -541,7 +541,7 @@ function MultisortPicker({
               type="button"
               onClick={() => setLevels((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [{ key: "", dir: "asc" }]))}
               aria-label="Remove sort level"
-              className="h-8 w-8 flex items-center justify-center text-[#8A94A0] hover:text-[#B42318] hover:bg-[#FEF2F2]"
+              className="h-8 w-8 rounded-md flex items-center justify-center text-[#8A94A0] hover:text-[#B42318] hover:bg-[#FEF2F2]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -570,7 +570,7 @@ function PagerBtn({
       disabled={disabled}
       title={label}
       aria-label={label}
-      className="w-7 h-7 flex items-center justify-center hover:bg-[#EDF2F6] disabled:text-[#B7C0C9] disabled:hover:bg-transparent"
+      className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-[#EDF2F6] disabled:text-[#B7C0C9] disabled:hover:bg-transparent"
     >
       <Icon className="w-4 h-4" />
     </button>
@@ -599,7 +599,7 @@ export function GridSelect({
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-8 px-2 border border-[#C9D0D7] bg-white text-[12.5px] text-[#2B3036] focus:outline-none focus:border-[#1668AC]"
+      className="h-8 px-2 rounded-md border border-[#C9D0D7] bg-white text-[12.5px] text-[#2B3036] focus:outline-none focus:border-[#1668AC]"
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -629,12 +629,12 @@ export function GridTabs<K extends string>({
           aria-selected={value === t.key}
           onClick={() => onChange(t.key)}
           className={cn(
-            "relative px-4 py-2.5 text-[13.5px] whitespace-nowrap transition-colors",
-            value === t.key ? "text-[#1668AC] font-semibold" : "text-[#4B5563] hover:text-[#2B3036]"
+            "relative px-4 py-2.5 rounded-t-md text-[13.5px] whitespace-nowrap transition-colors",
+            value === t.key ? "text-[#1668AC] font-semibold" : "text-[#4B5563] hover:text-[#2B3036] hover:bg-black/[0.03]"
           )}
         >
           {t.label}
-          {value === t.key && <span className="absolute left-0 right-0 -bottom-px h-[3px] bg-[#1668AC]" />}
+          {value === t.key && <span className="absolute left-0 right-0 -bottom-px h-[3px] rounded-t-full bg-[#1668AC]" />}
         </button>
       ))}
     </div>

@@ -275,7 +275,7 @@ export function CorrectiveTicketPanel({
   const sla = item ? slaInfo(item, Date.now()) : null;
   const report = item?.report ?? null;
   const pdfReady = Boolean(report?.confirmedAt);
-  const buttonClass = "inline-flex items-center gap-1.5 h-8 px-3 text-[12.5px] font-semibold uppercase tracking-[0.02em] transition-colors";
+  const buttonClass = "inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-[12.5px] font-semibold uppercase tracking-[0.02em] transition-colors";
 
   return (
     <div className="space-y-4">
@@ -359,7 +359,7 @@ export function CorrectiveTicketPanel({
       {slot.locked && <LockedNotice>CM {k} opens once CM {k - 1} is resolved or closed.</LockedNotice>}
 
       {item && used > 1 && (
-        <div className="flex items-start gap-2.5 rounded-sm border border-[#BFD7EA] bg-[#EEF5FB] px-3.5 py-2.5 text-[12.5px] text-[#1F3B57]">
+        <div className="flex items-start gap-2.5 rounded-md border border-[#BFD7EA] bg-[#EEF5FB] px-3.5 py-2.5 text-[12.5px] text-[#1F3B57]">
           <Layers className="w-4 h-4 mt-px shrink-0 text-[#1668AC]" />
           <div className="space-y-0.5">
             <p>
@@ -387,7 +387,7 @@ export function CorrectiveTicketPanel({
       )}
 
       {action && item && (
-        <form onSubmit={runAction} className="space-y-3 rounded-sm border border-[#BFD7EA] bg-[#F5F9FD] p-4">
+        <form onSubmit={runAction} className="space-y-3 rounded-md border border-[#BFD7EA] bg-[#F5F9FD] p-4">
           <h3 className="text-[13px] font-semibold text-[#2B3036]">{action === "close" ? `Close ${item.ticketCode}` : `Reopen ${item.ticketCode}`}</h3>
           <FieldLabel label={action === "close" ? "Note (optional)" : "Reason"} required={action !== "close"}>
             <textarea
@@ -572,7 +572,7 @@ export function CorrectiveTicketPanel({
 
         {formEditable && (
           <div className="flex justify-end">
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-45">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium disabled:opacity-45">
               {saving ? "Saving..." : item ? `Save ${correctiveTabs(item.sequence, item.ticketsUsed)}` : `Log CM ${k}`}
             </button>
           </div>
@@ -595,7 +595,7 @@ export function CorrectiveTicketPanel({
         }
       >
         <div className="space-y-3.5">
-          <div className="rounded-sm border border-[#D9DEE3] bg-[#F6F7F8] px-3.5 py-2.5 text-[13px] text-[#2B3036]">
+          <div className="rounded-md border border-[#D9DEE3] bg-[#F6F7F8] px-3.5 py-2.5 text-[13px] text-[#2B3036]">
             {unlimited ? (
               <>
                 Tickets available: <strong>Unlimited</strong>
@@ -656,7 +656,7 @@ export function CorrectiveTicketPanel({
           }
         >
           <div className="space-y-3.5">
-            <div className="rounded-sm border border-[#D9DEE3] bg-[#F6F7F8] px-3.5 py-2.5 text-[13px] text-[#2B3036] space-y-0.5">
+            <div className="rounded-md border border-[#D9DEE3] bg-[#F6F7F8] px-3.5 py-2.5 text-[13px] text-[#2B3036] space-y-0.5">
               <p>
                 Tickets used now: <strong className="tabular-nums">{used}</strong> <span className="text-[#6B7280]">({span(k, used)})</span>
               </p>

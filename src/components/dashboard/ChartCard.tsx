@@ -20,7 +20,7 @@ export function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`bg-white border border-[#D9DEE3] flex flex-col min-w-0 ${className}`}>
+    <section className={`bg-white border border-[#D9DEE3] rounded-lg flex flex-col min-w-0 ${flush ? "overflow-hidden" : ""} ${className}`}>
       <header className="flex items-start justify-between gap-3 px-4 pt-3 pb-2.5 border-b border-[#E9ECEF]">
         <div className="min-w-0">
           <h2 className="text-[14px] font-semibold text-[#2B3036]">{title}</h2>

@@ -99,7 +99,7 @@ export default function ReportsPage() {
         <h1 className="text-[18px] font-semibold text-[#2B3036]">Reports</h1>
         <div className="space-y-4">
         {/* Export & Email Digest Strip */}
-        <div className="rounded-sm border border-[#D9DEE3] bg-[#F6F7F8] p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-lg border border-[#D9DEE3] bg-[#F6F7F8] p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-[15.5px] font-semibold text-[#2B3036]">
               Operational Reporting & Email Digest Dispatch
@@ -113,14 +113,14 @@ export default function ReportsPage() {
               <>
                 <a
                   href="/api/reports?format=csv&scope=all"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-[#C9D0D7] bg-white text-[12.5px] font-medium hover:bg-[#EEF1F4]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#C9D0D7] bg-white text-[12.5px] font-medium hover:bg-[#EEF1F4]"
                 >
                   <Download className="w-3.5 h-3.5" /> Full CSV
                 </a>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-[#C9D0D7] bg-white text-[12.5px] font-medium hover:bg-[#EEF1F4]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#C9D0D7] bg-white text-[12.5px] font-medium hover:bg-[#EEF1F4]"
                 >
                   <Printer className="w-3.5 h-3.5" /> Print PDF
                 </button>
@@ -132,7 +132,7 @@ export default function ReportsPage() {
         {can("reports:export") && (
           <form
             onSubmit={handleSendDigest}
-            className="rounded-sm border border-[#D9DEE3] bg-white p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+            className="rounded-lg border border-[#D9DEE3] bg-white p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
           >
             <div className="flex items-center gap-2 text-[13px] font-medium text-[#2B3036] shrink-0">
               <Mail className="w-4 h-4" />
@@ -149,7 +149,7 @@ export default function ReportsPage() {
             <button
               type="submit"
               disabled={sending}
-              className="px-4 py-2 rounded-sm bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium shrink-0 disabled:opacity-50"
+              className="px-4 py-2 rounded-md bg-[#1668AC] hover:bg-[#0F4F86] text-white text-[13px] font-medium shrink-0 disabled:opacity-50"
             >
               {sending ? "Sending..." : "Send Summary Email"}
             </button>
@@ -159,7 +159,7 @@ export default function ReportsPage() {
         {/* Metrics Breakdown Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-5">
           {/* Corrective Breakdown */}
-          <div className="rounded-sm border border-[#D9DEE3] bg-white p-5">
+          <div className="rounded-lg border border-[#D9DEE3] bg-white p-5">
             <h3 className="text-[15px] font-semibold text-[#2B3036] mb-3">
               Corrective Maintenance by Stage
             </h3>
@@ -188,7 +188,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Corrective by category */}
-          <div className="rounded-sm border border-[#D9DEE3] bg-white p-5">
+          <div className="rounded-lg border border-[#D9DEE3] bg-white p-5">
             <div className="flex items-baseline justify-between mb-3">
               <h3 className="text-[15px] font-semibold text-[#2B3036]">Incidents by Category</h3>
               <span className="text-[12px] text-[#6B7280]">
@@ -220,7 +220,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Pipeline Breakdown */}
-          <div className="rounded-sm border border-[#D9DEE3] bg-white p-5">
+          <div className="rounded-lg border border-[#D9DEE3] bg-white p-5">
             <h3 className="text-[15px] font-semibold text-[#2B3036] mb-3">
               Pipeline Revenue Forecast
             </h3>
@@ -254,7 +254,7 @@ export default function ReportsPage() {
           </div>
 
           {/* POC & Delivery KPIs */}
-          <div className="rounded-sm border border-[#D9DEE3] bg-white p-5 flex flex-col justify-between">
+          <div className="rounded-lg border border-[#D9DEE3] bg-white p-5 flex flex-col justify-between">
             <div>
               <div className="text-[15px] font-semibold text-[#2B3036]">
                 Delivery &amp; Contract Health
@@ -287,7 +287,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Expiring Service Numbers Table */}
-        <div className="rounded-sm border border-[#D9DEE3] bg-white p-5">
+        <div className="rounded-lg border border-[#D9DEE3] bg-white p-5">
           <h3 className="text-[15px] font-semibold text-[#2B3036] mb-3">
             Contracts Expiring Within 45 Days
           </h3>
@@ -322,7 +322,7 @@ export default function ReportsPage() {
         </div>
 
         {/* Recent Alert Dispatch Audit */}
-        <div className="rounded-sm border border-[#D9DEE3] bg-white p-5">
+        <div className="rounded-lg border border-[#D9DEE3] bg-white p-5">
           <h3 className="text-[15px] font-semibold text-[#2B3036] mb-3">
             Alert Audit Trail
           </h3>

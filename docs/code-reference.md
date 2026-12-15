@@ -81,7 +81,9 @@ records; never throws.
 |---|---|
 | `listCorrectiveRecords()` / `listPreventiveRecords()` | Records with service info + `used`, `done`, `current` (and `quota`; Unlimited → used + 1). |
 | `getCorrectiveRecord(id)` / `getPreventiveRecord(id)` | `{ record, slots }`; corrective tickets carry CM report meta. |
-| `ensureRecord(kind, service)` | Get or create the `CMR`/`PMR` record → `{ record, created }`. |
+| `ensureRecord(kind, service)` | Get or create the `CMR`/`PMR` record → `{ record, created }` (PO/Closed from the start when the service is Recog). |
+| `markBast(kind, id)` | General Info's **BAST** button: OnGoing → BAST, `status_date` = `bast_at` = now; 400 unless OnGoing. |
+| `syncRecordStatuses(serviceId, recogStatus)` | Recog → the service's records PO/Closed; Not Recog → back to BAST (if `bast_at`) or OnGoing. Called by `updateServiceNumber` when Recog changes. |
 | `checkAmountsAgainstRecords(serviceId, types, pmCount, cmCount, unlimited?)` | 400 if the new CM/PM amount is below what is already used. |
 | internal: `recordBases`, `slots`, `progress`, `withQuota`, `spanOf`, `lastTabOf` | Tab model: a ticket spans `ticketsUsed` tabs; tab k locked unless tab k-1's item is done or the same item. |
 
@@ -143,8 +145,10 @@ score, review date, lead; **Mail** new lead; new review date re-arms alerts),
 `listPipeline`, `createDeal`, `updateDeal` (Deal Closed → 100 %), `deleteDeal`. No activity or email.
 
 ### `customers.ts`
-`listCustomers` (+ service and comment counts), `createCustomer`, `updateCustomer`, `deleteCustomer`,
-`listPartners`, `createPartner`, `updatePartner`, `deletePartner`.
+`listCustomers` (+ service and comment counts and `hasLogo`; the logo itself is left out), `createCustomer`
+(logo required), `updateCustomer`, `customerLogo(id)` (the data URL, for `GET /api/customers/:id/logo`),
+`deleteCustomer`, `listPartners`, `createPartner`, `updatePartner`, `deletePartner`. `checkLogo()` makes sure
+a logo decodes as PNG / JPEG (`decodeImage`).
 
 ### `products.ts`, `solutions.ts`, `productTargets.ts`, `teams.ts`
 - `listProducts` (+ serviceCount, targetCount, assignedUsers), `createProduct`, `updateProduct`, `deleteProduct`.
@@ -199,7 +203,7 @@ rate-limited (60 s) and never throws.
 | `constants.ts` | Stage lists, `isCorrectiveDone`, `SLA_HOURS_BY_SEVERITY`, `CM_SOURCES`, `CM_CATEGORIES`, `SEVERITIES`, `PREVENTIVE_STAGES`, `PM_FREQUENCIES`, `PM_CATEGORIES`, `PM_CHECKLIST_TEMPLATES`, `PM_DEFAULT_CHECKLIST`, `PM_FREQUENCY_MONTHS`, `PM_DUE_SOON_DAYS`, `IMPLEMENTATION_*`, `IMPL_DUE_SOON_DAYS`, `POC_*`, `isPocFinished`, `PIPELINE_STAGES`, customer/partner enums, `SLA_TIERS`, `CM_OPTIONS`, `isUnlimitedCm`, `SERVICE_STATUSES`, `SERVICE_EXPIRING_MONTHS`, `SERVICE_TYPES`, `MAINTENANCE_TYPES`, `MAINTENANCE_KINDS`, `MAINTENANCE_RECORD_PREFIX`, `MAINTENANCE_MAX_SLOTS`, product/solution/recog statuses, event enums, `AVAILABILITIES`, `SESSION_TIMEOUT_OPTIONS`, `DEFAULT_SESSION_TIMEOUT_MINUTES`, `sessionTimeoutLabel`, `COMMENT_ENTITY_TYPES`, `PREVIEWABLE_MIME`, `RECYCLE_BIN_DAYS`. |
 | `schemas.ts` | All zod request schemas (see [API reference](api-reference.md)) and `*Input` types. |
 | `types.ts` | `Wire<T>`, every `*Item` / `*Response` type returned by the API. |
-| `serviceRules.ts` | `addMonthsUtc`, `expiringHorizon`, `serviceStatus`, `normalizeServiceTypes`, `ServiceTypeChoice`, `choiceFromTypes`, `typesFromChoice`, `typeChoiceProblem`, `serviceTypeSummary`, `servicePrice`, `spreadVisitDates`. |
+| `serviceRules.ts` | `addMonthsUtc`, `expiringHorizon`, `serviceStatus` (by End Date), `serviceStatusOf` (Closed when Recog, else by End Date), `normalizeServiceTypes`, `ServiceTypeChoice`, `choiceFromTypes`, `typesFromChoice`, `typeChoiceProblem`, `serviceTypeSummary`, `servicePrice`, `spreadVisitDates`. |
 | `sla.ts` | `SlaState`, `defaultSlaDue`, `formatDuration` (`45m`, `3h 20m`, `2d 4h`), `slaInfo`. |
 | `pm.ts` | `nextVisitDate`, `pmScheduleInfo`, `currentVisitIds`. |
 | `deadline.ts` | `deadlineInfo({ due, doneAt?, closedLabel?, soonDays, noun })` for go-live and review dates. |

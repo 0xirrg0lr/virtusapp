@@ -93,6 +93,11 @@ export const customers = pgTable("customers", {
   contactPhone: varchar("contact_phone", { length: 50 }),
   address: text("address"),
   notes: text("notes"),
+  /**
+   * The customer's logo as a PNG / JPEG data URL. Required for a new customer; reports (the CM
+   * report's customer logo slot) are filled from it. Null on customers added before logos existed.
+   */
+  logo: text("logo"),
   managerId: integer("manager_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -262,6 +267,12 @@ export const maintenanceRecords = pgTable(
     serviceNumberId: integer("service_number_id")
       .notNull()
       .references(() => serviceNumbers.id, { onDelete: "cascade" }),
+    /** OnGoing | BAST | PO/Closed (RECORD_STATUSES), never typed in: see maintenanceRecords.ts. */
+    status: varchar("status", { length: 16 }).notNull().default("OnGoing"),
+    /** Day the status last changed; null on older records means their creation day. */
+    statusDate: timestamp("status_date"),
+    /** When the BAST button was pressed (kept so the record goes back to BAST if Recog is undone). */
+    bastAt: timestamp("bast_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

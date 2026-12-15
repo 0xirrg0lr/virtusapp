@@ -77,6 +77,7 @@ async function ticketContext(ticketId: number) {
       customerName: customers.name,
       customerContact: customers.contactName,
       customerEmail: customers.contactEmail,
+      customerLogo: customers.logo,
       productName: products.name,
       engineerName: engineer.name,
       engineerTitle: engineer.jobTitle,
@@ -109,10 +110,21 @@ export async function virtusLogo(): Promise<string> {
   return virtusLogoUrl;
 }
 
-/** The report is written by Virtus: its logo goes in the vendor logo slot unless one was put there. */
-async function withVirtusLogo(data: CmReportData): Promise<CmReportData> {
-  if (data.images?.logoVendor) return data;
-  return { ...data, images: { ...(data.images ?? {}), logoVendor: await virtusLogo() } };
+/**
+ * Logos are filled in for the engineer: the report is written by Virtus (its logo in the vendor slot),
+ * and the customer's logo comes from the customer (Customers & Partners). A logo already put in a slot
+ * is kept.
+ */
+async function withLogos(data: CmReportData, ctx: Context): Promise<CmReportData> {
+  const images = { ...(data.images ?? {}) };
+  if (!images.logoVendor) images.logoVendor = await virtusLogo();
+  if (!images.logoCustomer && ctx.customerLogo) images.logoCustomer = ctx.customerLogo;
+  return { ...data, images };
+}
+
+/** The logos a new report starts with. */
+async function prefillImages(ctx: Context): Promise<Record<string, string>> {
+  return { logoVendor: await virtusLogo(), ...(ctx.customerLogo ? { logoCustomer: ctx.customerLogo } : {}) };
 }
 
 /** Start a new report with what the ticket already knows; the rest keeps the template's hints. */
@@ -198,9 +210,9 @@ export async function getCmReport(ticketId: number, user: AuthenticatedUser): Pr
     // A closed ticket's report can still be read and downloaded, but no longer changed.
     editable: hasPermission(user.permissions, "maintenance:write") && !locked && t.status !== "Closed",
     locked,
-    data: row?.data ? await withVirtusLogo(row.data) : null,
+    data: row?.data ? await withLogos(row.data, ctx) : null,
     meta: row ? toMeta(row) : null,
-    prefill: { ...buildPrefill(ctx), images: { logoVendor: await virtusLogo() } },
+    prefill: { ...buildPrefill(ctx), images: await prefillImages(ctx) },
   };
 }
 
@@ -237,7 +249,7 @@ export async function saveCmReportDraft(ticketId: number, data: CmReportData): P
  */
 export async function confirmCmReport(ticketId: number, input: { data: CmReportData; notifyCustomer: boolean }, actor: AuthenticatedUser) {
   const ctx = await editableContext(ticketId);
-  const data = await withVirtusLogo(input.data);
+  const data = await withLogos(input.data, ctx);
   checkSize(data);
   const problems = cmReportProblems(data);
   if (problems.length) {

@@ -6,7 +6,7 @@
 // sends them), so a drift between the API and these types fails to compile.
 import type * as db from "@/db/schema";
 import type { CmReportData } from "./cmReport";
-import type { MaintenanceKind, ServiceStatus, ServiceType } from "./constants";
+import type { MaintenanceKind, RecordStatus, ServiceStatus, ServiceType } from "./constants";
 
 /** JSON wire form of a value: Date fields become ISO strings. */
 export type Wire<T> = T extends Date
@@ -83,7 +83,7 @@ export interface CmReportResponse {
 
 export interface CmReportPrefill {
   fields: Record<string, string>;
-  /** The Virtus logo in the vendor logo slot. */
+  /** The Virtus logo in the vendor logo slot, and the customer's logo (if it has one) in the customer slot. */
   images: Record<string, string>;
   tables: CmReportData["tables"];
 }
@@ -136,8 +136,10 @@ export interface ApiErrorBody {
   details?: unknown;
 }
 
-export type CustomerItem = CustomerRecord &
+/** A customer as listed: without the logo itself (GET /api/customers/:id/logo serves it). */
+export type CustomerItem = Omit<CustomerRecord, "logo"> &
   Commentable & {
+    hasLogo: boolean;
     managerName: string | null;
     managerJobTitle: string | null;
     managerAvatarColor: string | null;
@@ -178,6 +180,11 @@ export interface MaintenanceRecordBase {
   recordCode: string;
   kind: MaintenanceKind;
   serviceNumberId: number;
+  /** OnGoing → BAST (BAST button) → PO/Closed (Service Number set to Recog). */
+  status: RecordStatus;
+  /** Day the status last changed (the record's creation day while it is still OnGoing from the start). */
+  statusDate: string;
+  bastAt: string | null;
   createdAt: string;
   updatedAt: string;
   /**

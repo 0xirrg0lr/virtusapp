@@ -51,8 +51,11 @@ export const CM_OPTIONS = ["Standard", "Managed Service", "Unlimited"] as const;
 export type CmOption = (typeof CM_OPTIONS)[number];
 export const isUnlimitedCm = (option: string | null | undefined) => option === "Unlimited";
 
-/** Never typed in: a service's status follows its End Date (see shared/serviceRules.ts). */
-export const SERVICE_STATUSES = ["Active", "Expiring Soon", "Expired"] as const;
+/**
+ * Never typed in (see shared/serviceRules.ts): Closed once the service is Recog; otherwise it follows
+ * the End Date (Active → Expiring Soon → Expired).
+ */
+export const SERVICE_STATUSES = ["Active", "Expiring Soon", "Expired", "Closed"] as const;
 export type ServiceStatus = (typeof SERVICE_STATUSES)[number];
 /** A service is "Expiring Soon" once this many months (or fewer) are left to its End Date. */
 export const SERVICE_EXPIRING_MONTHS = 3;
@@ -75,6 +78,13 @@ export type MaintenanceKind = (typeof MAINTENANCE_KINDS)[number];
 export const MAINTENANCE_RECORD_PREFIX: Record<MaintenanceKind, string> = { corrective: "CMR", preventive: "PMR" };
 /** Upper bound for the PM / CM amount on a service (= tabs on its record). */
 export const MAINTENANCE_MAX_SLOTS = 60;
+
+/**
+ * Status of a Corrective / Preventive record (General Info → Status): OnGoing while the contract runs,
+ * BAST once the BAST button is pressed (final), PO/Closed when its Service Number is set to Recog.
+ */
+export const RECORD_STATUSES = ["OnGoing", "BAST", "PO/Closed"] as const;
+export type RecordStatus = (typeof RECORD_STATUSES)[number];
 
 export const PRODUCT_STATUSES = ["Active", "Not Active"] as const;
 /** Solution lifecycle: Active, EOL (End of Life), EOS (End of Support). */
@@ -189,3 +199,6 @@ export const POC_DUE_SOON_DAYS = 3;
 
 /** Deleted records stay in the Recycle Bin this long, then are purged for good. */
 export const RECYCLE_BIN_DAYS = 30;
+
+/** Longest customer logo accepted, as a data URL (about 1 MB of picture). The UI shrinks logos well below this. */
+export const MAX_LOGO_CHARS = 1_400_000;

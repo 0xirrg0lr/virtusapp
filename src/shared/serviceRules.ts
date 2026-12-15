@@ -25,7 +25,7 @@ export function expiringHorizon(now: Date | number = Date.now()): Date {
 }
 
 /**
- * Status is never chosen by hand:
+ * Where the contract stands by its End Date:
  *  - Expired       once the End Date is reached
  *  - Expiring Soon when 3 months or less are left to the End Date
  *  - Active        otherwise (every new service starts here)
@@ -35,6 +35,17 @@ export function serviceStatus(endDate: Date | string | number, now: Date | numbe
   const at = new Date(now).getTime();
   if (end <= at) return "Expired";
   return end <= expiringHorizon(at).getTime() ? "Expiring Soon" : "Active";
+}
+
+/**
+ * A service's Status, never chosen by hand: Closed once it is Recog (revenue recognized), otherwise
+ * the End Date decides (see serviceStatus).
+ */
+export function serviceStatusOf(
+  s: { endDate: Date | string | number; recogStatus?: string | null },
+  now: Date | number = Date.now()
+): ServiceStatus {
+  return s.recogStatus === "Recog" ? "Closed" : serviceStatus(s.endDate, now);
 }
 
 /** Known types only, no duplicates, always in the canonical order (also accepts a null column). */

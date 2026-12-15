@@ -32,7 +32,7 @@ function YAxisGrid({ ticks, height }: { ticks: number[]; height: number }) {
 
 function Tooltip({ title, rows }: { title: string; rows: Array<{ label: string; color: string; value: number }> }) {
   return (
-    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 whitespace-nowrap rounded-md bg-[#0F172A] px-3 py-2 text-[11.5px] text-white shadow-lg pointer-events-none">
+    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 whitespace-nowrap rounded-lg bg-[#0F172A] px-3 py-2 text-[11.5px] text-white shadow-lg pointer-events-none">
       <div className="font-semibold mb-1">{title}</div>
       {rows.map((r) => (
         <div key={r.label} className="flex items-center gap-2">
@@ -68,7 +68,7 @@ export function GroupedBarChart({
           {rows.map((r, i) => (
             <div
               key={r.label}
-              className="relative flex-1 h-full flex items-end justify-center gap-[2px] rounded-sm"
+              className="relative flex-1 h-full flex items-end justify-center gap-[2px] rounded-md"
               style={{ backgroundColor: hover === i ? "rgba(241,245,249,0.7)" : undefined }}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
