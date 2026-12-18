@@ -108,20 +108,20 @@ categories; Service Numbers just lose the link.
 | `product_id` | FK products, cascade. Unique `(product_id, year)`. |
 | `year` | 2000–2100. |
 | `start_date`, `end_date` | Period (whole calendar year by default in the UI). |
-| `target_products_idr` | Rupiah target reached by the **Installation** price of Recog services. |
-| `target_services_idr` | Rupiah target reached by the **Maintenance (PM + CM)** price of Recog services. |
+| `target_products_idr` | Rupiah target reached by the **License** price (`license_price_idr`) of Recog services. |
+| `target_services_idr` | Rupiah target reached by the **Installation + Maintenance (PM + CM)** price of Recog services. |
 
 ### CRM
 
 #### `customers`
-`code` (`CUST-###`), `name`, `industry`, `tier` (`Enterprise`, `Mid-Market`, `SMB`), `status`
+`code` (`CUST-###`), `name` (unique ignoring case and extra spaces, checked by the service), `industry`, `tier` (`Enterprise`, `Mid-Market`, `SMB`), `status`
 (`Active`, `Onboarding`, `Prospect`, `Inactive`), `contact_name`, `contact_email` (**used for customer
 notification emails and the CM report**), `contact_phone`, `address`, `notes`, `manager_id` (FK users, set
 null — "account manager"), `logo` (text, PNG / JPEG data URL; required for new customers, null on older
 ones; fills the customer logo slot of reports).
 
 #### `business_partners`
-`code` (`PTR-###`), `name`, `partner_type` (`Vendor / Principal`, `System Integrator`, `Reseller`,
+`code` (`PTR-###`), `name` (unique among partners, same rule), `partner_type` (`Vendor / Principal`, `System Integrator`, `Reseller`,
 `Subcontractor`), `tier` (`Platinum`, `Gold`, `Silver`, `Authorized`), `specialization`, contact fields,
 `escalation_email`, `address`, `status` (`Active`, `Onboarding`, `Inactive`), `notes`.
 
@@ -137,9 +137,12 @@ ones; fills the customer logo slot of reports).
 | `sla_tier` | varchar | `24x7 Platinum`, `8x5 Gold`, `Standard`. Informational. |
 | `cm_option` | varchar | `Standard`, `Managed Service`, `Unlimited`. |
 | `status` | varchar | `Active` / `Expiring Soon` / `Expired` / `Closed`. **Never typed**: `Closed` when `recog_status = 'Recog'`, otherwise computed from `end_date`. |
-| `monthly_fee_idr` (`priceIdr` in code) | bigint | **Total Price Service** = Installation + PM + CM of ticked types. Column keeps its historical name. |
+| `monthly_fee_idr` (`priceIdr` in code) | bigint | **Total Price Service** = License + Installation + PM + CM (Installation / PM / CM only of ticked types). Column keeps its historical name. |
 | `install_price_idr`, `pm_price_idr`, `cm_price_idr` | bigint, nullable | Breakdown. Nullable so old Recycle Bin copies restore. |
 | `pm_count`, `cm_count` | int, nullable | PM amount (visits) / CM amount (tickets), 0–60. `cm_count` is 0 for `Unlimited`. |
+| `license_type` | varchar(24), nullable | `Perpetual` / `Subscription` / `Trial` / `NFR`; null = no license. |
+| `license_qty` | int, nullable (default 0) | License Qty, ≥ 1 with a type, 0 without. |
+| `license_price_idr` | bigint, nullable (default 0) | Product / License price → the product's Products target. Nullable so old Recycle Bin copies restore. |
 | `start_date`, `end_date` | timestamp | Contract period (UTC midnight). |
 | `customer_id` | FK customers, **not null, cascade** | |
 | `partner_id`, `product_id`, `solution_id`, `solution_category_id`, `pic_user_id` | FKs, set null | |

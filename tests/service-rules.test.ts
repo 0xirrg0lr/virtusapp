@@ -81,15 +81,23 @@ test("Service Type reads back as Installation / Maintenance (kinds)", () => {
   assert.equal(serviceTypeSummary(null), "");
 });
 
-test("Price Service: Total = Installation + Maintenance (PM + CM), each part only while its type is ticked", () => {
+test("Price Service: Total = License + Installation + Maintenance (PM + CM), each type's part only while it is ticked", () => {
   const prices = { installPriceIdr: 10_000_000, pmPriceIdr: 4_000_000, cmPriceIdr: 2_500_000 };
   assert.deepEqual(servicePrice({ serviceTypes: ["Installation", "Preventive", "Corrective"], ...prices }), {
+    license: 0,
     install: 10_000_000,
     pm: 4_000_000,
     cm: 2_500_000,
     maintenance: 6_500_000,
+    products: 0,
+    services: 16_500_000,
     total: 16_500_000,
   });
+  // The License price always counts, and is the Products part; Installation + Maintenance are Services
+  const licensed = servicePrice({ serviceTypes: ["Installation", "Corrective"], licensePriceIdr: 7_000_000, ...prices });
+  assert.deepEqual([licensed.products, licensed.services, licensed.total], [7_000_000, 12_500_000, 19_500_000]);
+  assert.equal(servicePrice({ serviceTypes: [], licensePriceIdr: 3_000_000 }).total, 3_000_000);
+  assert.equal(servicePrice({ serviceTypes: ["Preventive"], licensePriceIdr: null, pmPriceIdr: 1 }).license, 0);
   // only Corrective ticked: Installation and PM prices are ignored
   assert.equal(servicePrice({ serviceTypes: ["Corrective"], ...prices }).total, 2_500_000);
   assert.equal(servicePrice({ serviceTypes: ["Installation"], ...prices }).maintenance, 0);

@@ -103,10 +103,10 @@ export function TargetsPanel({ targets, all }: { targets: ProductTargetItem[]; a
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <ChartCard title={`Products target${year ? ` ${year}` : ""}`} subtitle="Installation prices of Recog Service Numbers">
+        <ChartCard title={`Products target${year ? ` ${year}` : ""}`} subtitle="License prices of Recog Service Numbers">
           <Achievement achieved={totals.achievedProducts} target={totals.targetProducts} />
         </ChartCard>
-        <ChartCard title={`Services target${year ? ` ${year}` : ""}`} subtitle="Maintenance (PM + CM) prices of Recog Service Numbers">
+        <ChartCard title={`Services target${year ? ` ${year}` : ""}`} subtitle="Installation + Maintenance (PM + CM) prices of Recog Service Numbers">
           <Achievement achieved={totals.achievedServices} target={totals.targetServices} />
         </ChartCard>
       </div>

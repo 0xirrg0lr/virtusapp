@@ -6,23 +6,41 @@
 `src/server/services/dashboard.ts`. One round trip returns everything; the request also triggers the
 scheduled checks (at most once a minute, `runScheduledChecksQuietly`).
 
-### KPI strip
-| Tile | Value | Note |
-|---|---|---|
-| Open incidents | CM tickets not Resolved/Closed | "*n* critical" (red) or "*n* resolved" |
-| Active PM plans | **Current** preventive visits (one per record, see [Preventive](preventive-maintenance.md#concepts)) | completed count |
-| Rollouts & POCs | Implementations not live + POCs not Approved | split |
-| Active service value | Σ total price of services not Expired | "*n* contracts expiring in 30 days" (warning) or active count |
+### KPI boxes
+Two rows of boxes (`KpiStrip`, two per row on small screens) above the tabs.
+
+Top row — what is open:
+
+| Box | Value | Note | Opens |
+|---|---|---|---|
+| Open CM | CM tickets not Resolved/Closed | "*n* critical" (red) or "*n* resolved" | `/corrective` |
+| Open PM | **Current** preventive visits (one per record, see [Preventive](preventive-maintenance.md#concepts)) | "*n* overdue" (warning) or completed visits | `/preventive` |
+| Open Implementation | Implementations not yet Go-Live | "*n* past target go-live" (warning) or live count | `/implementations` |
+| Open POC | POCs not decided (outcome not Success / Dropped) | "*n* review overdue" (warning) or approved count | `/poc` |
+
+Bottom row — the current year (`year` in the payload is the server's year):
+
+| Box | Value | Note | Opens |
+|---|---|---|---|
+| Total Products Target *year* | Σ Products targets of *year* the user may see (all, or their assigned products) | achieved (License prices of Recog services in the period) and % — green at 100 % | *Target Product & Services* tab |
+| Total Services Target *year* | Σ Services targets of *year* | achieved (Installation + Maintenance prices) and % | *Target Product & Services* tab |
+| Recog *year* | Σ total price of services with a Recog Date in *year* (`recognition.recogThisYear`) | count | `/services` |
+| Not Recog | Σ total price of services not yet Recog (any year) | count (warning when any) | `/services` |
+
+The two Recog boxes need `services:read`.
 
 ### Tabs
 | Tab | Content |
 |---|---|
-| **Overview** | *Pipeline by stage* (count + value per stage, total and closed value), *Recog vs Not Recog* (count and total of each group, split into Products = installation and Services = maintenance), *Incidents by customer* (top 6 by ticket count, open vs resolved), *Upcoming workload* (next 4/8/12 weeks, Monday-based weeks: open PM visits by scheduled date, open CM tickets by SLA due date, scheduled reminders by next run). |
+| **Overview** | *Pipeline by stage* (count + value per stage, total and closed value), *Recog vs Not Recog* (count and total of each group, split into Products = License and Services = Installation + Maintenance), *Incidents by customer* (top 6 by ticket count, open vs resolved), *Upcoming workload* (next 4/8/12 weeks, Monday-based weeks: open PM visits by scheduled date, open CM tickets by SLA due date, scheduled reminders by next run). |
 | **Target Product & Services** | `TargetsPanel` — see [Products & Targets](products-targets-teams.md#dashboard-target-product--services). |
 | **Maintenance** | *Open incidents* (4 most recent tickets) and *Upcoming preventive maintenance* (next 4 current visits). |
 | **Alerts & Reminders** | Scheduled reminders (next 5 events) and the 6 most recent email log entries. |
 
-Other metrics returned (some unused by the page): `healthRatePct` = (all CM+PM+POC − open CM) ÷ all, or a
+Metrics behind the boxes: `openCorrective`, `criticalOpen`, `resolvedCorrective`, `activePm`, `overduePm`,
+`completedPm`, `activeImplementations`, `lateImplementations`, `liveImplementations`, `activePocs`,
+`overduePocs`, `approvedPocs`. Other metrics returned (some unused by the page): `activeServices`,
+`expiringServices`, `activeServiceValueIdr`, `healthRatePct` = (all CM+PM+POC − open CM) ÷ all, or a
 fixed 92 when there is no data; `totalCustomers`, `totalPartners`, `totalProducts`, `scheduledEvents`,
 `totalOpenTasks`.
 

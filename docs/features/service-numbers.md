@@ -24,12 +24,15 @@ drive the Dashboard and the product targets.
 | Service Type | `service_types` | See below. At least one. |
 | SLA Tier | `sla_tier` | `24x7 Platinum` (default), `8x5 Gold`, `Standard`. Label only. |
 | CM Option | `cm_option` | `Standard` (default), `Managed Service`, `Unlimited`. |
-| Price Service | `install_price_idr`, `pm_price_idr`, `pm_count`, `cm_price_idr`, `cm_count`, total in `monthly_fee_idr` | See *Price breakdown*. |
+| Price Service | `license_price_idr`, `install_price_idr`, `pm_price_idr`, `pm_count`, `cm_price_idr`, `cm_count`, total in `monthly_fee_idr` | See *Price breakdown*. |
 | Status | `status` | **Automatic**, never an input. |
 | Start / End Date | `start_date`, `end_date` | Valid dates; End ≥ Start. |
 | Solution / Category | `solution_id`, `solution_category_id` | Category must belong to the solution. Changing the solution without sending a category clears the category. |
 | Recog / Recog Date | `recog_status`, `recog_date` | `Recog` requires a date; `Not Recog` clears it. |
-| Product | `product_id` | From Products & Solutions. Drives targets. |
+| Product | `product_id` | From Products & Solutions. Drives targets. Required once a license (type or price) is entered. |
+| License Type | `license_type` | `Perpetual`, `Subscription`, `Trial`, `NFR` (Not For Resale) — `LICENSE_TYPES`; empty = no license. |
+| License Qty | `license_qty` | 1 – 1,000,000 when a License Type is chosen; 0 without one. |
+| Product / License Price | `license_price_idr` | Rupiah; counts toward the product's **Products** target. Needs the Product. |
 | Assigned PIC | `pic_user_id` | Defaults to the person creating it. Becomes engineer / lead of everything the service creates. |
 | Notes | `notes` | |
 
@@ -73,11 +76,14 @@ shows `assigned` and `notes` as a toast.
 
 | Part | Counts when | Value |
 |---|---|---|
+| License | always | `license_price_idr` (the product itself) |
 | Installation | Installation ticked | `install_price_idr` |
 | PM | Preventive ticked | `pm_price_idr` (a single price for the PM part; `pm_count` = number of visits) |
 | CM | Corrective ticked | `cm_price_idr` (single price; `cm_count` = number of tickets) |
 | Maintenance | | PM + CM |
-| **Total (Price Service)** | | Installation + Maintenance → stored in `monthly_fee_idr` |
+| **Products** | | License → the product's *Products* target |
+| **Services** | | Installation + Maintenance → the product's *Services* target |
+| **Total (Price Service)** | | Products + Services → stored in `monthly_fee_idr` |
 
 `priceBreakdown()` in `serviceNumbers.ts`:
 - zeroes the parts of unticked types before saving;
@@ -85,6 +91,15 @@ shows `assigned` and `notes` as a toast.
 - requires **CM amount ≥ 1** when Corrective is ticked **unless CM Option is Unlimited** (then `cm_count`
   is stored as 0);
 - always computes the total itself (a total sent by a client is ignored).
+
+`licenseFields()` in `serviceNumbers.ts`: nothing entered = no license (`license_qty` 0, `license_type`
+null). A License Type, Qty or price needs the **Product** ("Choose the Product the license is for"); a Qty
+needs a type and a type needs a Qty ≥ 1. On update, omitted fields keep their saved values, and removing
+the Product from a service that has a license is refused.
+
+The form's **Product, Solution & License** box holds Product, Solution, Category, License Type, License Qty
+and the License price; the Price Service box shows Products (License), Services (Installation +
+Maintenance) and the total. Services saved before licenses existed have none (Qty 0, price 0).
 
 Amounts are 0–60 (`MAINTENANCE_MAX_SLOTS`).
 
@@ -131,7 +146,8 @@ Other "expiring" windows exist elsewhere and are **not** the same as the status 
 ## Recog (revenue recognition)
 
 Set by hand per service: **Not Recog** (default) or **Recog** + Recog Date. Used by:
-- Dashboard → *Recog vs Not Recog*: count and total / installation / maintenance sums of each group.
+- Dashboard → *Recog vs Not Recog* and the *Recog <year>* / *Not Recog* boxes: count and total of each group,
+  split into Products (License) and Services (Installation + Maintenance).
 - Product targets: a target is reached by the prices of the product's **Recog** services whose Recog Date
   falls within the target period (see [Products & Targets](products-targets-teams.md#targets)).
 - Status: a Recog service is **Closed**, and all its Corrective / Preventive records become **PO/Closed**
@@ -143,8 +159,8 @@ record's General Info), shown as a full page like every record form.
 
 ## List page
 
-Grid columns include number, PID, customer, partner, name, type summary, product, solution · category,
-PIC, price, start/end, status, Recog. Filters: Service type, Status, Recog, search, and **My Items**
+Grid columns include number, PID, customer, partner, name, type summary, product, License Type, License
+Qty, solution · category, PIC, price, start/end, status, Recog. Filters: Service type, Status, Recog, search, and **My Items**
 (PIC = me). Actions: New, Open, Delete (Recycle Bin), My Items.
 
 ## Delete

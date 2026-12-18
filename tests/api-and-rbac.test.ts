@@ -1454,7 +1454,19 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   // ---- Service Numbers: Recog (by hand, with its date), Solution and Category ----
   const customer = await post("/api/customers", { name: `Target Cust ${stamp}`, industry: "Finance", contactName: "Tia", contactEmail: "t@target.example", logo: LOGO });
   const customerId = idOf(customer);
-  const srvBase = { customerId, productId: a.id, startDate: dayOffset(-30), endDate: dayOffset(330), serviceTypes: ["Installation", "Preventive"], installPriceIdr: 40_000_000, pmPriceIdr: 10_000_000, pmCount: 2 };
+  const srvBase = {
+    customerId,
+    productId: a.id,
+    startDate: dayOffset(-30),
+    endDate: dayOffset(330),
+    serviceTypes: ["Installation", "Preventive"],
+    licenseType: "Subscription",
+    licenseQty: 10,
+    licensePriceIdr: 25_000_000,
+    installPriceIdr: 40_000_000,
+    pmPriceIdr: 10_000_000,
+    pmCount: 2,
+  };
   assert.equal((await post("/api/services", { ...srvBase, serviceNumber: `SRV-R0-${stamp}`, title: "No date", recogStatus: "Recog" })).status, 400, "Recog needs its date");
   assert.equal((await post("/api/services", { ...srvBase, serviceNumber: `SRV-R0-${stamp}`, title: "Wrong cat", solutionId: solId, solutionCategoryId: otherCat })).status, 400, "category of another solution");
   assert.equal((await post("/api/services", { ...srvBase, serviceNumber: `SRV-R0-${stamp}`, title: "Cat only", solutionCategoryId: fwCat })).status, 400, "category without its solution");
@@ -1478,8 +1490,8 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   type Target = { id: number; productId: number; achievedProductsIdr: number; achievedServicesIdr: number; recogServiceCount: number; userIds: number[] };
   const targetA = async () => ((await api("/api/product-targets", {}, adminCookie)).json as { items: Target[] }).items.find((t) => t.id === tAId)!;
   let t = await targetA();
-  assert.equal(t.achievedProductsIdr, 40_000_000, "only Recog within the period: Installation → Products");
-  assert.equal(t.achievedServicesIdr, 10_000_000, "Maintenance (PM + CM) → Services");
+  assert.equal(t.achievedProductsIdr, 25_000_000, "only Recog within the period: License → Products");
+  assert.equal(t.achievedServicesIdr, 50_000_000, "Installation + Maintenance (PM + CM) → Services");
   assert.equal(t.recogServiceCount, 1);
   assert.deepEqual(t.userIds, [engineerId]);
 
@@ -1487,11 +1499,12 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   assert.equal((await call(`/api/services/${s2Id}`, "PATCH", { recogStatus: "Recog" })).status, 400, "Recog needs its date");
   assert.equal((await call(`/api/services/${s2Id}`, "PATCH", { recogStatus: "Recog", recogDate: `${year}-06-30` })).status, 200);
   t = await targetA();
-  assert.equal(t.achievedProductsIdr, 70_000_000);
+  assert.equal(t.achievedProductsIdr, 50_000_000);
+  assert.equal(t.achievedServicesIdr, 90_000_000, "S2's Installation (30M) + PM (10M) added");
   assert.equal(t.recogServiceCount, 2);
   assert.equal((await call(`/api/services/${s2Id}`, "PATCH", { recogStatus: "Not Recog" })).status, 200);
   assert.equal((await serviceRow(s2Id)).recogDate, null);
-  assert.equal((await targetA()).achievedProductsIdr, 40_000_000);
+  assert.equal((await targetA()).achievedProductsIdr, 25_000_000);
   // A date edit alone keeps it Recog
   assert.equal((await call(`/api/services/${s1Id}`, "PATCH", { recogDate: `${year}-05-01` })).status, 200);
   assert.equal((await serviceRow(s1Id)).recogStatus, "Recog");
@@ -1506,8 +1519,23 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   assert.equal(afterCat.solutionCategoryId, null);
 
   // ---- Dashboard: Recog vs Not Recog, and targets by who is asking ----
-  type Dash = { recognition: { recog: { count: number; totalIdr: number }; notRecog: { count: number } }; targets: { all: boolean; items: Target[] } };
+  type Split = { count: number; totalIdr: number; productsIdr: number; servicesIdr: number };
+  type Dash = {
+    year: number;
+    metrics: Record<string, number>;
+    recognition: { recog: Split; notRecog: Split; recogThisYear: Split };
+    targets: { all: boolean; items: Target[] };
+  };
   const adminDash = (await api("/api/dashboard", {}, adminCookie)).json as Dash;
+  assert.equal(adminDash.year, new Date().getFullYear());
+  for (const key of ["openCorrective", "activePm", "overduePm", "activeImplementations", "lateImplementations", "activePocs", "overduePocs"]) {
+    assert.equal(typeof adminDash.metrics[key], "number", `metrics.${key}`);
+  }
+  // S1 (Recog this year) counts in Recog this year; S3 (Recog last year) only in Recog overall
+  assert.ok(adminDash.recognition.recogThisYear.count >= 1);
+  assert.ok(adminDash.recognition.recog.count >= adminDash.recognition.recogThisYear.count + 1);
+  const r = adminDash.recognition.recog;
+  assert.equal(r.productsIdr + r.servicesIdr, r.totalIdr, "Recog total = Products (License) + Services");
   assert.equal(adminDash.targets.all, true, "Super Admin sees every product's targets");
   assert.ok(adminDash.targets.items.some((x) => x.productId === b));
   assert.ok(adminDash.recognition.recog.count >= 2);
@@ -1647,4 +1675,110 @@ test("Records: Status OnGoing → BAST (button, once) → PO/Closed when the Ser
   assert.equal(preRecord?.status, "PO/Closed");
 
   await dropMaintenanceService(adminCookie, setup);
+});
+
+test("Customers & Partners: names are unique; Service Numbers carry the product's license", async () => {
+  const adminCookie = await loginAs(ADMIN_EMAIL);
+  const call = (path: string, method: string, body?: unknown) =>
+    api(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, adminCookie);
+  const post = (path: string, body: unknown) => call(path, "POST", body);
+  const idOf = (r: { json: unknown }) => (r.json as { item: { id: number } }).item.id;
+  const errorOf = (r: { json: unknown }) => (r.json as { error?: string }).error ?? "";
+  const stamp = `${Date.now()}${Math.round(Math.random() * 1e4)}`;
+  const cust = (name: string) => ({ name, industry: "Retail", contactName: "Uma", contactEmail: "u@unique.example", logo: LOGO });
+  const ptr = (name: string) => ({ name, partnerType: "Reseller", specialization: "Licensing", contactName: "Pia", contactEmail: "p@unique.example" });
+
+  // ---- Customer names: unique, ignoring case and extra spaces; stored tidy ----
+  const c1 = await post("/api/customers", cust(`  PT Unik   Jaya ${stamp} `));
+  assert.equal(c1.status, 201, JSON.stringify(c1.json));
+  const c1Id = idOf(c1);
+  assert.equal((c1.json as { item: { name: string } }).item.name, `PT Unik Jaya ${stamp}`, "trimmed, inner spaces collapsed");
+  const dup = await post("/api/customers", cust(`pt unik jaya ${stamp}`));
+  assert.equal(dup.status, 409, "same name in other case");
+  assert.match(errorOf(dup), /already exists/);
+  assert.equal((await post("/api/customers", cust(`PT  UNIK JAYA ${stamp}`))).status, 409, "same name with extra spaces");
+  const c2 = await post("/api/customers", cust(`PT Lain ${stamp}`));
+  assert.equal(c2.status, 201);
+  const c2Id = idOf(c2);
+  assert.equal((await call(`/api/customers/${c2Id}`, "PATCH", { name: `PT UNIK JAYA ${stamp}` })).status, 409, "renaming onto another customer");
+  assert.equal((await call(`/api/customers/${c1Id}`, "PATCH", { name: `PT Unik Jaya ${stamp}` })).status, 200, "saving its own name");
+  assert.equal((await call(`/api/customers/${c1Id}`, "PATCH", { notes: "no name in the patch" })).status, 200);
+
+  // ---- Partner names: unique among partners; a partner may share a customer's name ----
+  const p1 = await post("/api/partners", ptr(`PT Unik Jaya ${stamp}`));
+  assert.equal(p1.status, 201, "a company can be both a customer and a partner");
+  const p1Id = idOf(p1);
+  const pDup = await post("/api/partners", ptr(` pt unik jaya ${stamp}`));
+  assert.equal(pDup.status, 409);
+  assert.match(errorOf(pDup), /business partner/);
+  const p2 = await post("/api/partners", ptr(`Other Partner ${stamp}`));
+  assert.equal((await call(`/api/partners/${idOf(p2)}`, "PATCH", { name: `PT Unik Jaya ${stamp}` })).status, 409);
+
+  // ---- Restoring a binned customer whose name was taken since is refused ----
+  assert.equal((await call(`/api/customers/${c2Id}`, "DELETE")).status, 200);
+  const c3 = await post("/api/customers", cust(`pt lain ${stamp}`));
+  assert.equal(c3.status, 201, "the name is free once the old customer is binned");
+  type BinRow = { id: number; module: string; entityId: number };
+  const entry = ((await api("/api/recycle-bin", {}, adminCookie)).json as { items: BinRow[] }).items.find((e) => e.module === "customer" && e.entityId === c2Id);
+  assert.ok(entry);
+  const blocked = await post(`/api/recycle-bin/${entry.id}/restore`, {});
+  assert.equal(blocked.status, 409);
+  assert.match(errorOf(blocked), /already exists/);
+  assert.equal((await call(`/api/customers/${idOf(c3)}`, "DELETE")).status, 200);
+  assert.equal((await post(`/api/recycle-bin/${entry.id}/restore`, {})).status, 200, "restores once the name is free again");
+
+  // ---- License on a Service Number ----
+  const prod = await post("/api/products", { sku: `LIC-${stamp}`, name: `Licensed Product ${stamp}` });
+  assert.equal(prod.status, 201);
+  const productId = idOf(prod);
+  const base = {
+    customerId: c1Id,
+    title: "Licensed service",
+    serviceTypes: ["Installation"],
+    installPriceIdr: 5_000_000,
+    startDate: dayOffset(-5),
+    endDate: dayOffset(360),
+  };
+  const sn = (n: string) => `SRV-LIC${n}-${stamp}`;
+  assert.equal((await post("/api/services", { ...base, serviceNumber: sn("0"), licenseType: "Perpetual", licenseQty: 5 })).status, 400, "a license needs its Product");
+  assert.equal((await post("/api/services", { ...base, serviceNumber: sn("0"), licensePriceIdr: 1_000_000 })).status, 400, "a License price needs its Product");
+  assert.equal((await post("/api/services", { ...base, serviceNumber: sn("0"), productId, licenseQty: 5 })).status, 400, "a Qty needs the License Type");
+  assert.equal((await post("/api/services", { ...base, serviceNumber: sn("0"), productId, licenseType: "Trial" })).status, 400, "a License Type needs a Qty");
+  assert.equal((await post("/api/services", { ...base, serviceNumber: sn("0"), productId, licenseType: "Lifetime", licenseQty: 1 })).status, 400, "unknown License Type");
+
+  const s1 = await post("/api/services", { ...base, serviceNumber: sn("1"), productId, licenseType: "Subscription", licenseQty: 25, licensePriceIdr: 15_000_000 });
+  assert.equal(s1.status, 201, JSON.stringify(s1.json));
+  const s1Item = (s1.json as { item: { id: number; licenseType: string; licenseQty: number; licensePriceIdr: number; priceIdr: number } }).item;
+  assert.equal(s1Item.licenseType, "Subscription");
+  assert.equal(s1Item.licenseQty, 25);
+  assert.equal(s1Item.priceIdr, 20_000_000, "Price Service = License + Installation");
+  // A service without a license still saves; it shows as Qty 0 / no type
+  const s2 = await post("/api/services", { ...base, serviceNumber: sn("2"), productId });
+  assert.equal(s2.status, 201);
+  assert.equal((s2.json as { item: { licenseType: string | null; licenseQty: number } }).item.licenseType, null);
+
+  // Editing: change the Qty alone; clearing the type clears the Qty; dropping the Product with a license is refused
+  assert.equal((await call(`/api/services/${s1Item.id}`, "PATCH", { licenseQty: 30 })).status, 200);
+  assert.equal((await call(`/api/services/${s1Item.id}`, "PATCH", { productId: null })).status, 400);
+  assert.equal((await call(`/api/services/${idOf(s2)}`, "PATCH", { licenseType: "NFR", licenseQty: 2 })).status, 200);
+  const cleared = await call(`/api/services/${idOf(s2)}`, "PATCH", { licenseType: null, licenseQty: 0 });
+  assert.equal(cleared.status, 200);
+  assert.equal((cleared.json as { item: { licenseType: string | null } }).item.licenseType, null);
+
+  // ---- The customer lists the products and licenses from its Service Numbers ----
+  type License = { serviceId: number; serviceNumber: string; productName: string | null; licenseType: string | null; licenseQty: number; serviceStatus: string };
+  const listed = ((await api("/api/customers", {}, adminCookie)).json as { items: Array<{ id: number; serviceCount: number; licenses: License[] }> }).items.find((c) => c.id === c1Id);
+  assert.ok(listed);
+  assert.equal(listed.serviceCount, 2);
+  const lic = listed.licenses.find((l) => l.serviceId === s1Item.id);
+  assert.deepEqual(
+    lic && { productName: lic.productName, licenseType: lic.licenseType, licenseQty: lic.licenseQty, serviceStatus: lic.serviceStatus },
+    { productName: `Licensed Product ${stamp}`, licenseType: "Subscription", licenseQty: 30, serviceStatus: "Active" }
+  );
+
+  // Clean up
+  assert.equal((await call(`/api/customers/${c1Id}`, "DELETE")).status, 200);
+  assert.equal((await call(`/api/customers/${c2Id}`, "DELETE")).status, 200);
+  for (const id of [p1Id, idOf(p2)]) assert.equal((await call(`/api/partners/${id}`, "DELETE")).status, 200);
+  assert.equal((await call(`/api/products/${productId}`, "DELETE")).status, 200);
 });

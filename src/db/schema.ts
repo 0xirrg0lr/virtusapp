@@ -168,8 +168,8 @@ export const solutionCategories = pgTable(
 );
 
 /**
- * Target of the year for a product (Products & Solutions → Targets): Rupiah for Products (Installation)
- * and Services (Maintenance), reached by Recog Service Numbers of that product within the period.
+ * Target of the year for a product (Products & Solutions → Targets): Rupiah for Products (the License price)
+ * and Services (Installation + Maintenance), reached by Recog Service Numbers of that product within the period.
  */
 export const productTargets = pgTable(
   "product_targets",
@@ -223,8 +223,9 @@ export const serviceNumbers = pgTable("service_numbers", {
   /** Kept in step with endDate (Active → Expiring Soon → Expired), never typed in. */
   status: varchar("status", { length: 40 }).notNull().default("Active"),
   /**
-   * Total "Price Service", always computed by the server = Installation + Maintenance (PM + CM), each part
-   * counting only while its type is ticked. The column keeps its old name so existing data stays valid.
+   * Total "Price Service", always computed by the server = License + Installation + Maintenance (PM + CM);
+   * Installation, PM and CM count only while their type is ticked. The column keeps its old name so
+   * existing data stays valid.
    */
   priceIdr: rupiah("monthly_fee_idr"),
   // Price breakdown. Nullable (read as 0) so Recycle Bin copies made before these columns existed still restore.
@@ -244,6 +245,14 @@ export const serviceNumbers = pgTable("service_numbers", {
   productId: integer("product_id").references(() => products.id, { onDelete: "set null" }),
   solutionId: integer("solution_id").references(() => solutions.id, { onDelete: "set null" }),
   solutionCategoryId: integer("solution_category_id").references(() => solutionCategories.id, { onDelete: "set null" }),
+  /**
+   * License of the product the service delivers: how many (Qty), which kind (LICENSE_TYPES) and its price.
+   * The License price counts toward the product's Products target; Installation + Maintenance count toward
+   * Services. Nullable (read as 0 / none) so Recycle Bin copies made before these columns existed restore.
+   */
+  licenseQty: integer("license_qty").default(0),
+  licenseType: varchar("license_type", { length: 24 }),
+  licensePriceIdr: bigint("license_price_idr", { mode: "number" }).default(0),
   picUserId: integer("pic_user_id").references(() => users.id, { onDelete: "set null" }),
   /** Revenue recognition, set by hand: Recog (from recogDate) or Not Recog. */
   recogStatus: varchar("recog_status", { length: 16 }).notNull().default("Not Recog"),

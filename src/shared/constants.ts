@@ -69,6 +69,12 @@ export const SERVICE_TYPES = ["Installation", "Preventive", "Corrective"] as con
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 export const MAINTENANCE_TYPES = ["Preventive", "Corrective"] as const satisfies readonly ServiceType[];
 
+/** License of the product a Service Number delivers (NFR = Not For Resale). */
+export const LICENSE_TYPES = ["Perpetual", "Subscription", "Trial", "NFR"] as const;
+export type LicenseType = (typeof LICENSE_TYPES)[number];
+/** Upper bound for a service's License Qty. */
+export const LICENSE_MAX_QTY = 1_000_000;
+
 /**
  * Corrective / Preventive records: one per Service Number, created from it. A record has a tab per
  * CM / PM (the amount on the service); each tab unlocks when the one before it is finished.

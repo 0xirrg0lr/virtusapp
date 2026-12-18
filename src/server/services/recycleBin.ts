@@ -18,6 +18,7 @@ import { RECYCLE_BIN_DAYS } from "@/shared/constants";
 import type { RecycleBinItem, RecycleBinResponse } from "@/shared/types";
 import { logActivity } from "./activities";
 import { removeRecordArtifacts } from "./common";
+import { findNameClash, isCompanyTable, nameTakenMessage } from "./companyNames";
 
 /** Modules whose Delete goes to the bin. `permission` guards delete, restore and purge. */
 export const BIN_MODULES = {
@@ -216,6 +217,11 @@ export async function restoreFromRecycleBin(user: AuthenticatedUser, entryId: nu
         }
         row[key.column] = null;
         notes.push(`${labelOf(saved)}: its ${parent} no longer exists, so that field was left empty`);
+      }
+      // Names of customers / partners stay unique: one created since this was binned blocks the restore.
+      if (isCompanyTable(saved.table) && typeof row.name === "string") {
+        const clash = await findNameClash(saved.table, row.name, undefined, tx);
+        if (clash) throw new ApiError(409, `Can't restore ${labelOf(saved)}: ${nameTakenMessage(saved.table, clash)}. Rename one of them first.`);
       }
       // Only the columns the copy has: a column added since it was binned gets its default (e.g. a
       // NOT NULL column with a default), and a column dropped since is ignored.

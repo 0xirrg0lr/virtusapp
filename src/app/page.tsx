@@ -13,6 +13,7 @@ import { DonutChart } from "@/components/dashboard/DonutChart";
 import { GroupedBarChart, StackedBarChart } from "@/components/dashboard/BarCharts";
 import { SERIES } from "@/components/dashboard/chartUtils";
 import { TargetsPanel } from "@/components/dashboard/TargetsPanel";
+import { percentOf } from "@/components/products/targets";
 import type { ProductTargetItem } from "@/shared/types";
 import { formatCurrency, formatCurrencyCompact, formatDateTime, formatShortDate } from "@/lib/utils";
 
@@ -23,8 +24,12 @@ interface DashboardPayload {
     criticalOpen: number;
     activePm: number;
     completedPm: number;
+    overduePm: number;
     activeImplementations: number;
+    lateImplementations: number;
+    liveImplementations: number;
     activePocs: number;
+    overduePocs: number;
     approvedPocs: number;
     closedDealValue: number;
     openPipelineValue: number;
@@ -33,8 +38,10 @@ interface DashboardPayload {
     activeServiceValueIdr: number;
     scheduledEvents: number;
   };
+  /** The server's current year (targets and Recog boxes). */
+  year: number;
   pipelineByStage: Array<{ stage: string; count: number; value: number }>;
-  recognition: Record<"recog" | "notRecog", { count: number; totalIdr: number; productsIdr: number; servicesIdr: number }>;
+  recognition: Record<"recog" | "notRecog" | "recogThisYear", { count: number; totalIdr: number; productsIdr: number; servicesIdr: number }>;
   targets: { all: boolean; items: ProductTargetItem[] };
   incidentsByCustomer: Array<{ customer: string; total: number; open: number }>;
   upcomingWorkload: Array<{ weekStart: string; preventive: number; corrective: number; reminders: number }>;
@@ -96,6 +103,22 @@ export default function DashboardPage() {
       ]
     : [];
   const recogTotal = recogSlices.reduce((s, x) => s + x.value, 0);
+
+  // This year's targets (the ones the user may see) against what Recog Service Numbers reached.
+  const year = data?.year ?? new Date().getFullYear();
+  const yearTargets = (data?.targets.items ?? []).filter((t) => t.year === year);
+  const targetBox = (label: string, target: number, achieved: number) => {
+    const pct = percentOf(achieved, target);
+    return {
+      label: `Total ${label} Target ${year}`,
+      value: loading && !data ? "…" : formatCurrency(target),
+      note: yearTargets.length ? `Achieved ${formatCurrency(achieved)} · ${pct}%` : `No targets for ${year} yet`,
+      tone: (yearTargets.length && target > 0 && pct >= 100 ? "good" : "neutral") as "good" | "neutral",
+      onClick: () => setTab("Target Product & Services"),
+    };
+  };
+  const sumTargets = (pick: (t: ProductTargetItem) => number) => yearTargets.reduce((n, t) => n + pick(t), 0);
+  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
   const incidentRows = useMemo(
     () =>
@@ -195,26 +218,57 @@ export default function DashboardPage() {
         <KpiStrip
           items={[
             {
-              label: "Open incidents",
+              label: "Open CM",
               value: m?.openCorrective ?? 0,
               note: m && m.criticalOpen > 0 ? `${m.criticalOpen} critical` : `${m?.resolvedCorrective ?? 0} resolved`,
               tone: m && m.criticalOpen > 0 ? "bad" : "neutral",
               href: "/corrective",
             },
-            { label: "Active PM plans", value: m?.activePm ?? 0, note: `${m?.completedPm ?? 0} completed`, href: "/preventive" },
             {
-              label: "Rollouts & POCs",
-              value: (m?.activeImplementations ?? 0) + (m?.activePocs ?? 0),
-              note: `${m?.activeImplementations ?? 0} rollouts · ${m?.activePocs ?? 0} POCs`,
+              label: "Open PM",
+              value: m?.activePm ?? 0,
+              note: m && m.overduePm > 0 ? `${m.overduePm} overdue` : `${m?.completedPm ?? 0} visits completed`,
+              tone: m && m.overduePm > 0 ? "warn" : "neutral",
+              href: "/preventive",
+            },
+            {
+              label: "Open Implementation",
+              value: m?.activeImplementations ?? 0,
+              note: m && m.lateImplementations > 0 ? `${m.lateImplementations} past target go-live` : `${m?.liveImplementations ?? 0} live`,
+              tone: m && m.lateImplementations > 0 ? "warn" : "neutral",
               href: "/implementations",
             },
             {
-              label: "Active service value",
-              value: loading && !m ? "…" : formatCurrency(m?.activeServiceValueIdr ?? 0),
-              note: m && m.expiringServices > 0 ? `${m.expiringServices} contracts expiring in 30 days` : `${m?.activeServices ?? 0} active services`,
-              tone: m && m.expiringServices > 0 ? "warn" : "neutral",
-              href: "/services",
+              label: "Open POC",
+              value: m?.activePocs ?? 0,
+              note: m && m.overduePocs > 0 ? `${m.overduePocs} review overdue` : `${m?.approvedPocs ?? 0} approved`,
+              tone: m && m.overduePocs > 0 ? "warn" : "neutral",
+              href: "/poc",
             },
+          ]}
+        />
+
+        <KpiStrip
+          items={[
+            targetBox("Products", sumTargets((t) => t.targetProductsIdr), sumTargets((t) => t.achievedProductsIdr)),
+            targetBox("Services", sumTargets((t) => t.targetServicesIdr), sumTargets((t) => t.achievedServicesIdr)),
+            ...(can("services:read")
+              ? [
+                  {
+                    label: `Recog ${year}`,
+                    value: loading && !data ? "…" : formatCurrency(recog?.recogThisYear.totalIdr ?? 0),
+                    note: `${plural(recog?.recogThisYear.count ?? 0, "service number")} recognized this year`,
+                    href: "/services",
+                  },
+                  {
+                    label: "Not Recog",
+                    value: loading && !data ? "…" : formatCurrency(recog?.notRecog.totalIdr ?? 0),
+                    note: `${plural(recog?.notRecog.count ?? 0, "service number")} not recognized yet`,
+                    tone: (recog?.notRecog.count ?? 0) > 0 ? ("warn" as const) : ("neutral" as const),
+                    href: "/services",
+                  },
+                ]
+              : []),
           ]}
         />
 

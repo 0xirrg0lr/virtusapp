@@ -1,6 +1,6 @@
-// Products & Solutions → Targets: a product's target of the year in Rupiah, for Products (Installation)
-// and Services (Maintenance: PM + CM). Achievement = prices of the product's Recog Service Numbers whose
-// recognition date falls within the target's period.
+// Products & Solutions → Targets: a product's target of the year in Rupiah, for Products (the License
+// price) and Services (Installation + Maintenance: PM + CM). Achievement = prices of the product's Recog
+// Service Numbers whose recognition date falls within the target's period.
 import { and, asc, eq, inArray, isNotNull, ne, type SQL } from "drizzle-orm";
 import { db, productTargets, products, serviceNumbers, userProducts } from "@/db";
 import { ApiError, notFound, serialize } from "@/server/http";
@@ -41,8 +41,8 @@ export async function listTargets(productIds?: number[]): Promise<ProductTargetI
       ...target,
       productName,
       productSku,
-      achievedProductsIdr: prices.reduce((n, p) => n + p.install, 0),
-      achievedServicesIdr: prices.reduce((n, p) => n + p.maintenance, 0),
+      achievedProductsIdr: prices.reduce((n, p) => n + p.products, 0),
+      achievedServicesIdr: prices.reduce((n, p) => n + p.services, 0),
       recogServiceCount: inPeriod.length,
       userIds: assigned.filter((a) => a.productId === target.productId).map((a) => a.userId),
     });

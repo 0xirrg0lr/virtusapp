@@ -34,6 +34,8 @@ import {
   CM_OPTIONS,
   SESSION_TIMEOUT_OPTIONS,
   MAX_LOGO_CHARS,
+  LICENSE_MAX_QTY,
+  LICENSE_TYPES,
 } from "./constants";
 
 export const loginSchema = z.object({
@@ -162,7 +164,7 @@ export const logoSchema = z
   .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/, "The logo must be a PNG or JPEG picture");
 
 export const customerCreateSchema = z.object({
-  name: z.string().min(2).max(160),
+  name: z.string().trim().min(2).max(160),
   industry: z.string().min(2).max(100),
   tier: z.enum(CUSTOMER_TIERS).default("Enterprise"),
   status: z.enum(CUSTOMER_STATUSES).default("Active"),
@@ -177,7 +179,7 @@ export const customerCreateSchema = z.object({
 });
 
 export const partnerCreateSchema = z.object({
-  name: z.string().min(2).max(160),
+  name: z.string().trim().min(2).max(160),
   partnerType: z.enum(PARTNER_TYPES)
     .default("Vendor / Principal"),
   tier: z.enum(PARTNER_TIERS).default("Gold"),
@@ -222,6 +224,10 @@ export const serviceCreateSchema = z.object({
   picUserId: z.number().int().positive().optional().nullable(),
   solutionId: z.number().int().positive().optional().nullable(),
   solutionCategoryId: z.number().int().positive().optional().nullable(),
+  // License of the product: Qty, type and price (the price counts toward the product's Products target).
+  licenseQty: z.number().int().min(0).max(LICENSE_MAX_QTY, `License Qty can be at most ${LICENSE_MAX_QTY.toLocaleString("en-US")}`).default(0),
+  licenseType: z.enum(LICENSE_TYPES).optional().nullable(),
+  licensePriceIdr: z.number().int().min(0).default(0),
   // Revenue recognition, set by hand; Recog needs its date.
   recogStatus: z.enum(RECOG_STATUSES).default("Not Recog"),
   recogDate: z.string().optional().nullable(),

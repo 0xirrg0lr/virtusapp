@@ -171,6 +171,15 @@ export default function ServicesPage() {
       },
     },
     { key: "productName", header: "Product", width: 170 },
+    { key: "licenseType", header: "License Type", width: 120, value: (r) => r.licenseType ?? "" },
+    {
+      key: "licenseQty",
+      header: "License Qty",
+      width: 100,
+      align: "right",
+      value: (r) => (r.licenseType ? r.licenseQty : 0),
+      render: (r) => (r.licenseType ? r.licenseQty.toLocaleString("id-ID") : ""),
+    },
     {
       key: "solutionName",
       header: "Solution",
@@ -253,6 +262,7 @@ export default function ServicesPage() {
                   ["PID", r.pid],
                   ["Service Type", serviceTypeSummary(r.serviceTypes)],
                   ["Product", r.productName],
+                  ["License", r.licenseType ? `${r.licenseQty.toLocaleString("id-ID")} × ${r.licenseType}` : null],
                   ["Solution", [r.solutionName, r.solutionCategoryName].filter(Boolean).join(" · ")],
                   ["Recog", r.recogStatus === "Recog" && r.recogDate ? `Recog · ${formatDate(r.recogDate)}` : "Not Recog"],
                   ["SLA Tier", r.slaTier],
@@ -260,6 +270,7 @@ export default function ServicesPage() {
                   [
                     "Price Breakdown",
                     [
+                      r.licensePriceIdr > 0 && `License ${formatCurrency(r.licensePriceIdr)}`,
                       r.serviceTypes.includes("Installation") && `Installation ${formatCurrency(r.installPriceIdr)}`,
                       r.serviceTypes.includes("Preventive") && `PM ${formatCurrency(r.pmPriceIdr)} (${r.pmCount} visits)`,
                       r.serviceTypes.includes("Corrective") &&

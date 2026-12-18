@@ -1,5 +1,5 @@
-import { PIPELINE_STAGES, isCorrectiveDone } from "@/shared/constants";
-import { currentVisitIds } from "@/shared/pm";
+import { PIPELINE_STAGES, isCorrectiveDone, isPocFinished } from "@/shared/constants";
+import { currentVisitIds, pmScheduleInfo } from "@/shared/pm";
 import { servicePrice, serviceStatus } from "@/shared/serviceRules";
 import type { AuthenticatedUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
@@ -63,10 +63,17 @@ export async function getDashboard(user: AuthenticatedUser) {
   const currentPm = currentVisitIds(pmRows);
   const activePm = pmRows.filter((p) => currentPm.has(p.id)).length;
   const completedPm = pmRows.filter((p) => p.status === "Completed").length;
+  const overduePm = pmRows.filter((p) => currentPm.has(p.id) && pmScheduleInfo(p).state === "overdue").length;
 
-  const activeImplementations = impRows.filter((i) => i.status !== "Go-Live").length;
-  const activePocs = pocRows.filter((p) => p.status !== "Approved").length;
-  const approvedPocs = pocRows.filter((p) => p.status === "Approved").length;
+  // Open = still being worked on: implementations until Go-Live, POCs until decided (Success / Dropped).
+  const openImplementationRows = impRows.filter((i) => i.status !== "Go-Live");
+  const activeImplementations = openImplementationRows.length;
+  const lateImplementations = openImplementationRows.filter((i) => i.targetGoLive && i.targetGoLive.getTime() < Date.now()).length;
+  const liveImplementations = impRows.length - activeImplementations;
+  const openPocRows = pocRows.filter((p) => !isPocFinished(p.outcome));
+  const activePocs = openPocRows.length;
+  const overduePocs = openPocRows.filter((p) => p.targetReviewDate && p.targetReviewDate.getTime() < Date.now()).length;
+  const approvedPocs = pocRows.filter((p) => p.outcome === "Success").length;
 
   const closedDealValue = dealRows.filter((d) => d.stage === "Deal Closed").reduce((sum, d) => sum + d.dealValueIdr, 0);
   const openPipelineValue = dealRows.filter((d) => d.stage !== "Deal Closed").reduce((sum, d) => sum + d.dealValueIdr, 0);
@@ -140,16 +147,24 @@ export async function getDashboard(user: AuthenticatedUser) {
 
   const scheduledEvents = eventRows.filter((e) => e.status === "Scheduled").length;
 
-  // Revenue recognition of the Service Numbers (set by hand on each one).
-  const recognition = (status: "Recog" | "Not Recog") => {
-    const rows = srvRows.filter((s) => (s.recogStatus === "Recog") === (status === "Recog"));
+  // Revenue recognition of the Service Numbers (set by hand on each one): Products = License price,
+  // Services = Installation + Maintenance (PM + CM), the same split as the product targets.
+  const year = new Date().getFullYear();
+  const summarize = (rows: typeof srvRows) => {
     const prices = rows.map((s) => servicePrice(s));
     return {
       count: rows.length,
       totalIdr: prices.reduce((n, p) => n + p.total, 0),
-      productsIdr: prices.reduce((n, p) => n + p.install, 0),
-      servicesIdr: prices.reduce((n, p) => n + p.maintenance, 0),
+      productsIdr: prices.reduce((n, p) => n + p.products, 0),
+      servicesIdr: prices.reduce((n, p) => n + p.services, 0),
     };
+  };
+  const recogRows = srvRows.filter((s) => s.recogStatus === "Recog");
+  const recognition = {
+    recog: summarize(recogRows),
+    notRecog: summarize(srvRows.filter((s) => s.recogStatus !== "Recog")),
+    // Recog Dates are whole days stored at midnight UTC, so the UTC year is the calendar year.
+    recogThisYear: summarize(recogRows.filter((s) => s.recogDate && s.recogDate.getUTCFullYear() === year)),
   };
 
   return serialize({
@@ -159,8 +174,12 @@ export async function getDashboard(user: AuthenticatedUser) {
       criticalOpen,
       activePm,
       completedPm,
+      overduePm,
       activeImplementations,
+      lateImplementations,
+      liveImplementations,
       activePocs,
+      overduePocs,
       approvedPocs,
       closedDealValue,
       openPipelineValue,
@@ -174,8 +193,9 @@ export async function getDashboard(user: AuthenticatedUser) {
       healthRatePct,
       totalOpenTasks: openCorrective + activePm + activeImplementations,
     },
+    year,
     pipelineByStage,
-    recognition: { recog: recognition("Recog"), notRecog: recognition("Not Recog") },
+    recognition,
     targets: { all: allTargets, items: await targetsPromise },
     incidentsByCustomer,
     upcomingWorkload,

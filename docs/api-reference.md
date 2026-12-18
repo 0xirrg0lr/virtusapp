@@ -127,11 +127,11 @@ Ticket fields (`correctiveTicketSchema`): `title (2–180)`, `description`, `sev
 
 | Method | Path | Permission | Body |
 |---|---|---|---|
-| GET / POST | `/api/customers` | `customers:read` / `customers:write` | `customerCreateSchema` |
-| PATCH / DELETE | `/api/customers/:id` | `customers:write` / `customers:delete` | partial (`logo` can be replaced, not removed) |
+| GET / POST | `/api/customers` | `customers:read` / `customers:write` | `customerCreateSchema`. 409 when another customer has the name (case / spaces ignored). The list's `licenses` (products & licenses from the customer's Service Numbers) is only filled with `services:read`. |
+| PATCH / DELETE | `/api/customers/:id` | `customers:write` / `customers:delete` | partial (`logo` can be replaced, not removed); 409 on a taken name |
 | GET | `/api/customers/:id/logo` | `customers:read` | — | The logo picture (`image/png` / `image/jpeg`); 404 when it has none. The list returns `hasLogo` instead of the logo. |
-| GET / POST | `/api/partners` | `customers:read` / `customers:write` | `partnerCreateSchema` |
-| PATCH / DELETE | `/api/partners/:id` | `customers:write` / `customers:delete` | partial |
+| GET / POST | `/api/partners` | `customers:read` / `customers:write` | `partnerCreateSchema`; 409 when another partner has the name |
+| PATCH / DELETE | `/api/partners/:id` | `customers:write` / `customers:delete` | partial; 409 on a taken name |
 
 ## Products, solutions, targets
 

@@ -67,8 +67,11 @@ UI `src/components/products/targets.tsx`
 For each target, take the product's Service Numbers with `recog_status = 'Recog'` whose **Recog Date**
 (compared as `YYYY-MM-DD`) falls within `[start_date, end_date]`, and sum `servicePrice()` of each:
 
-- **Achieved Products** = Σ Installation price
-- **Achieved Services** = Σ Maintenance price (PM + CM)
+- **Achieved Products** = Σ License price (`license_price_idr`, the product itself)
+- **Achieved Services** = Σ Installation + Maintenance price (PM + CM)
+
+(Until December 2026 Installation counted toward Products; it now counts toward Services, and Products is
+reached by the License price entered on the Service Number.)
 
 Each target also returns `recogServiceCount` and `userIds` (users who have that product assigned).
 `percentOf(achieved, target)` → whole percent (0 when there is no target). Target deletes are hard deletes

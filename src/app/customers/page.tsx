@@ -1,22 +1,94 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Handshake, Mail, MapPin, MoreVertical, Phone, UserCheck } from "lucide-react";
+import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { DataGrid, GridPage, GridTabs, type GridColumn } from "@/components/grid/DataGrid";
 import { DetailList } from "@/components/grid/DetailPane";
-import { Mono, Pill, SegmentProgress, severityTone, stageRatio } from "@/components/grid/cells";
+import { Mono, Pill, SERVICE_STATUS_TONE } from "@/components/grid/cells";
 import { RecordModal } from "@/components/RecordModal";
 import { FieldLabel, FormActions, inputClass } from "@/components/FormFields";
 import { LogoUpload } from "@/components/LogoUpload";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
 import { useConfirm } from "@/components/ConfirmProvider";
-import { cn, getInitials } from "@/lib/utils";
-import type { CustomerItem, PartnerItem } from "@/shared/types";
+import type { CustomerItem, CustomerLicense, PartnerItem } from "@/shared/types";
 
 type CustomerRow = CustomerItem;
 type PartnerRow = PartnerItem;
+
+/** Names are unique per list, ignoring case and extra spaces (the server checks the same way). */
+const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** The products a customer has, once each: "FortiGate 100F, FortiAnalyzer". */
+const productList = (licenses: CustomerLicense[]) => [...new Set(licenses.map((l) => l.productName).filter(Boolean))].join(", ");
+
+/** "FortiGate 100F (10 × Subscription), FortiAnalyzer" — Qty summed per product and license type. */
+function licenseSummary(licenses: CustomerLicense[]): string {
+  const totals = new Map<string, { product: string; type: string | null; qty: number }>();
+  for (const l of licenses) {
+    if (!l.productName) continue;
+    const key = `${l.productName}|${l.licenseType ?? ""}`;
+    const entry = totals.get(key) ?? { product: l.productName, type: l.licenseType, qty: 0 };
+    entry.qty += l.licenseType ? l.licenseQty : 0;
+    totals.set(key, entry);
+  }
+  return [...totals.values()]
+    .map((t) => (t.type ? `${t.product} (${t.qty.toLocaleString("id-ID")} × ${t.type})` : t.product))
+    .join(", ");
+}
+
+/** The customer's products and licenses, one row per Service Number (read-only: edited on the service). */
+function CustomerLicenses({ licenses }: { licenses: CustomerLicense[] }) {
+  return (
+    <section className="border border-[#D9DEE3] rounded-lg overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#D9DEE3] bg-[#F6F7F8]">
+        <h3 className="text-[13px] font-semibold text-[#2B3036]">Products &amp; Licenses ({licenses.length})</h3>
+        <span className="text-[11.5px] text-[#6B7280]">From the customer&apos;s Service Numbers; edit them there</span>
+      </header>
+      {licenses.length === 0 ? (
+        <p className="px-3 py-3 text-[12.5px] text-[#6B7280]">No Service Numbers yet. A Service Number&apos;s Product, Solution and License show here.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-[12.5px]">
+            <thead>
+              <tr className="text-left text-[#4B5563] border-b border-[#E9ECEF]">
+                <th className="px-3 py-1.5 font-medium">Product</th>
+                <th className="px-3 py-1.5 font-medium">Solution</th>
+                <th className="px-3 py-1.5 font-medium">License Type</th>
+                <th className="px-3 py-1.5 font-medium text-right">License Qty</th>
+                <th className="px-3 py-1.5 font-medium">Service Number</th>
+                <th className="px-3 py-1.5 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E9ECEF]">
+              {licenses.map((l) => (
+                <tr key={l.serviceId} className="align-top">
+                  <td className="px-3 py-1.5 text-[#2B3036]">
+                    {l.productName ?? "—"}
+                    {l.productSku && <span className="ml-1 text-[#6B7280]">({l.productSku})</span>}
+                  </td>
+                  <td className="px-3 py-1.5 text-[#4B5563]">{[l.solutionName, l.solutionCategoryName].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className="px-3 py-1.5 text-[#4B5563]">{l.licenseType ?? "—"}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums text-[#2B3036]">{l.licenseType ? l.licenseQty.toLocaleString("id-ID") : "—"}</td>
+                  <td className="px-3 py-1.5">
+                    <Link href={`/services?open=${l.serviceId}`} className="text-[#1668AC] hover:underline">
+                      <Mono>{l.serviceNumber}</Mono>
+                    </Link>
+                    <div className="text-[#6B7280]">{l.serviceTitle}</div>
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <Pill tone={SERVICE_STATUS_TONE[l.serviceStatus]}>{l.serviceStatus}</Pill>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 /** The saved logo (the version changes the address whenever the customer is saved). */
 const logoUrl = (c: CustomerRow) => `/api/customers/${c.id}/logo?v=${encodeURIComponent(c.updatedAt)}`;
@@ -106,6 +178,16 @@ export default function CustomersPartnersPage() {
         .includes(q);
     });
   }, [partners, search]);
+
+  // Another customer / partner with the same name (shown under the name and blocks Save).
+  const customerClash = useMemo(() => {
+    const key = nameKey(custForm.name);
+    return key ? customers.find((c) => c.id !== editingCustomer?.id && nameKey(c.name) === key) ?? null : null;
+  }, [customers, custForm.name, editingCustomer]);
+  const partnerClash = useMemo(() => {
+    const key = nameKey(partnerForm.name);
+    return key ? partners.find((p) => p.id !== editingPartner?.id && nameKey(p.name) === key) ?? null : null;
+  }, [partners, partnerForm.name, editingPartner]);
 
   const openCreate = () => {
     if (tab === "customers") {
@@ -221,7 +303,8 @@ export default function CustomersPartnersPage() {
           }
         );
         if (!res.ok) {
-          notify("Failed to save business partner", "error");
+          const data = await res.json().catch(() => ({}));
+          notify(data.error || "Failed to save business partner", "error");
           return;
         }
         notify(editingPartner ? "Business partner updated" : "Business partner added");
@@ -304,6 +387,9 @@ export default function CustomersPartnersPage() {
     { key: "contactEmail", header: "Email", width: 220 },
     { key: "contactPhone", header: "Phone", width: 150 },
     { key: "serviceCount", header: "Services", width: 90, align: "right" },
+    ...(can("services:read")
+      ? [{ key: "products", header: "Products", width: 220, wrap: true, value: (r: CustomerRow) => productList(r.licenses) } satisfies GridColumn<CustomerRow>]
+      : []),
     { key: "managerName", header: "Account Manager", width: 160 },
   ];
 
@@ -359,6 +445,7 @@ export default function CustomersPartnersPage() {
                   ["Contact", r.contactName],
                   ["Account Manager", r.managerName],
                   ["Active Services", String(r.serviceCount)],
+                  ...(can("services:read") ? ([["Products & Licenses", licenseSummary(r.licenses)]] as Array<[string, string]>) : []),
                   ["Notes", r.notes],
                 ]}
               />
@@ -432,9 +519,15 @@ export default function CustomersPartnersPage() {
                 required
                 value={custForm.name}
                 onChange={(e) => setCustForm({ ...custForm, name: e.target.value })}
+                aria-invalid={Boolean(customerClash)}
                 className={inputClass}
               />
             </FieldLabel>
+            {customerClash && (
+              <p className="-mt-2 text-[12px] text-[#B42318]">
+                A customer named “{customerClash.name}” already exists ({customerClash.code}). Customer names must be unique.
+              </p>
+            )}
             <div className="grid grid-cols-3 gap-3">
               <FieldLabel label="Industry" required>
                 <input
@@ -528,7 +621,7 @@ export default function CustomersPartnersPage() {
               />
             </FieldLabel>
             {can("customers:write") && (
-              <FormActions onCancel={() => setModalOpen(false)} saving={saving} />
+              <FormActions onCancel={() => setModalOpen(false)} saving={saving} disabled={Boolean(customerClash)} />
             )}
           </form>
         ) : (
@@ -539,9 +632,15 @@ export default function CustomersPartnersPage() {
                 required
                 value={partnerForm.name}
                 onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
+                aria-invalid={Boolean(partnerClash)}
                 className={inputClass}
               />
             </FieldLabel>
+            {partnerClash && (
+              <p className="-mt-2 text-[12px] text-[#B42318]">
+                A business partner named “{partnerClash.name}” already exists ({partnerClash.code}). Partner names must be unique.
+              </p>
+            )}
             <div className="grid grid-cols-3 gap-3">
               <FieldLabel label="Partner Type">
                 <select
@@ -635,10 +734,11 @@ export default function CustomersPartnersPage() {
               />
             </FieldLabel>
             {can("customers:write") && (
-              <FormActions onCancel={() => setModalOpen(false)} saving={saving} />
+              <FormActions onCancel={() => setModalOpen(false)} saving={saving} disabled={Boolean(partnerClash)} />
             )}
           </form>
         )}
+        {tab === "customers" && editingCustomer && can("services:read") && <CustomerLicenses licenses={editingCustomer.licenses} />}
       </RecordModal>
     </AppShell>
   );

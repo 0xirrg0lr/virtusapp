@@ -6,7 +6,7 @@
 // sends them), so a drift between the API and these types fails to compile.
 import type * as db from "@/db/schema";
 import type { CmReportData } from "./cmReport";
-import type { MaintenanceKind, RecordStatus, ServiceStatus, ServiceType } from "./constants";
+import type { LicenseType, MaintenanceKind, RecordStatus, ServiceStatus, ServiceType } from "./constants";
 
 /** JSON wire form of a value: Date fields become ISO strings. */
 export type Wire<T> = T extends Date
@@ -144,16 +144,33 @@ export type CustomerItem = Omit<CustomerRecord, "logo"> &
     managerJobTitle: string | null;
     managerAvatarColor: string | null;
     serviceCount: number;
+    /** The products and licenses the customer has: one row per Service Number, newest first. */
+    licenses: CustomerLicense[];
   };
+
+/** A product / solution a customer has, with its license, as recorded on one of their Service Numbers. */
+export interface CustomerLicense {
+  serviceId: number;
+  serviceNumber: string;
+  serviceTitle: string;
+  serviceStatus: ServiceStatus;
+  productName: string | null;
+  productSku: string | null;
+  solutionName: string | null;
+  solutionCategoryName: string | null;
+  licenseType: LicenseType | null;
+  licenseQty: number;
+}
 
 export type PartnerItem = PartnerRecord;
 
-type PriceFields = "installPriceIdr" | "pmPriceIdr" | "pmCount" | "cmPriceIdr" | "cmCount";
+type PriceFields = "installPriceIdr" | "pmPriceIdr" | "pmCount" | "cmPriceIdr" | "cmCount" | "licenseQty" | "licensePriceIdr";
 
 /** A service number as the API returns it: types never null, status follows the End Date, breakdown fields are numbers. */
-export type ServiceView = Omit<ServiceRecord, "serviceTypes" | "status" | PriceFields> & {
+export type ServiceView = Omit<ServiceRecord, "serviceTypes" | "status" | "licenseType" | PriceFields> & {
   serviceTypes: ServiceType[];
   status: ServiceStatus;
+  licenseType: LicenseType | null;
 } & Record<PriceFields, number>;
 
 export type ServiceItem = ServiceView & {
@@ -260,9 +277,9 @@ export type SolutionItem = SolutionRecord & {
 export type ProductTargetItem = ProductTargetRecord & {
   productName: string;
   productSku: string;
-  /** Installation prices of Recog Service Numbers of the product, recognized within the period. */
+  /** License prices of Recog Service Numbers of the product, recognized within the period. */
   achievedProductsIdr: number;
-  /** Maintenance (PM + CM) prices of those Service Numbers. */
+  /** Installation + Maintenance (PM + CM) prices of those Service Numbers. */
   achievedServicesIdr: number;
   recogServiceCount: number;
   /** Users the product is assigned to. */

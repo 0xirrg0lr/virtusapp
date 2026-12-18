@@ -10,7 +10,7 @@ import { FieldLabel, FormActions, inputClass } from "@/components/FormFields";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
 import { cn, formatCurrency } from "@/lib/utils";
-import { CM_OPTIONS, MAINTENANCE_MAX_SLOTS, RECOG_STATUSES, SLA_TIERS, isUnlimitedCm } from "@/shared/constants";
+import { CM_OPTIONS, LICENSE_MAX_QTY, LICENSE_TYPES, MAINTENANCE_MAX_SLOTS, RECOG_STATUSES, SLA_TIERS, isUnlimitedCm } from "@/shared/constants";
 import { choiceFromTypes, servicePrice, serviceStatusOf, typeChoiceProblem, typesFromChoice } from "@/shared/serviceRules";
 import type { ServiceItem, ServiceSaveResponse } from "@/shared/types";
 
@@ -42,6 +42,10 @@ const emptyForm = {
   productId: "",
   solutionId: "",
   solutionCategoryId: "",
+  // License of the product: its price counts toward the product's Products target.
+  licenseType: "",
+  licenseQty: 0,
+  licensePriceIdr: 0,
   // Revenue recognition, set by hand: Recog needs the date it was recognized (and closes the service).
   recogStatus: "Not Recog",
   recogDate: "",
@@ -70,6 +74,9 @@ function formOf(row: ServiceItem): Form {
     productId: row.productId ? String(row.productId) : "",
     solutionId: row.solutionId ? String(row.solutionId) : "",
     solutionCategoryId: row.solutionCategoryId ? String(row.solutionCategoryId) : "",
+    licenseType: row.licenseType ?? "",
+    licenseQty: row.licenseQty,
+    licensePriceIdr: row.licensePriceIdr,
     recogStatus: row.recogStatus,
     recogDate: row.recogDate ? toDateInput(row.recogDate) : "",
     picUserId: row.picUserId ? String(row.picUserId) : "",
@@ -136,6 +143,8 @@ export function ServiceWindow({
   const showPm = form.maintenance && form.preventive;
   const showCm = form.maintenance && form.corrective;
   const cmUnlimited = isUnlimitedCm(form.cmOption);
+  /** A license (type or price) belongs to a Product. */
+  const licensed = Boolean(form.licenseType || form.licensePriceIdr);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,6 +173,9 @@ export function ServiceWindow({
         productId: form.productId ? Number(form.productId) : null,
         solutionId: form.solutionId ? Number(form.solutionId) : null,
         solutionCategoryId: form.solutionId && form.solutionCategoryId ? Number(form.solutionCategoryId) : null,
+        licenseType: form.licenseType || null,
+        licenseQty: form.licenseType ? Number(form.licenseQty) || 0 : 0,
+        licensePriceIdr: Number(form.licensePriceIdr) || 0,
         recogStatus: form.recogStatus,
         recogDate: form.recogStatus === "Recog" ? form.recogDate : null,
         picUserId: form.picUserId ? Number(form.picUserId) : null,
@@ -323,6 +335,95 @@ export function ServiceWindow({
         </fieldset>
 
         <fieldset className="space-y-1.5">
+          <legend className="text-[12px] font-medium text-[#4B5563]">Product, Solution &amp; License</legend>
+          <div className="rounded-md border border-[#C9D0D7] px-3.5 py-3 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FieldLabel label="Product" required={licensed}>
+                <select value={form.productId} required={licensed} onChange={(e) => set("productId", e.target.value)} className={inputClass}>
+                  <option value="">— Select —</option>
+                  {(lookups?.products ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.status !== "Active" ? ` (${p.status})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+              <FieldLabel label="Solution">
+                <select
+                  value={form.solutionId}
+                  onChange={(e) => setForm((f) => ({ ...f, solutionId: e.target.value, solutionCategoryId: "" }))}
+                  className={inputClass}
+                >
+                  <option value="">— Select —</option>
+                  {(lookups?.solutions ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                      {s.status !== "Active" ? ` (${s.status})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+              <FieldLabel label="Category">
+                <select
+                  value={form.solutionCategoryId}
+                  disabled={!form.solutionId || solutionCategories.length === 0}
+                  onChange={(e) => set("solutionCategoryId", e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">{form.solutionId && solutionCategories.length === 0 ? "— No categories —" : "— Select —"}</option>
+                  {solutionCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FieldLabel label="License Type">
+                <select
+                  value={form.licenseType}
+                  onChange={(e) => {
+                    const licenseType = e.target.value;
+                    // A type needs a Qty (start at 1); no type means no Qty.
+                    setForm((f) => ({ ...f, licenseType, licenseQty: licenseType ? f.licenseQty || 1 : 0 }));
+                  }}
+                  className={inputClass}
+                >
+                  <option value="">— None —</option>
+                  {LICENSE_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t === "NFR" ? "NFR (Not For Resale)" : t}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+              <FieldLabel label="License Qty" required={Boolean(form.licenseType)}>
+                <input
+                  type="number"
+                  min={form.licenseType ? 1 : 0}
+                  max={LICENSE_MAX_QTY}
+                  required={Boolean(form.licenseType)}
+                  disabled={!form.licenseType}
+                  value={form.licenseType ? form.licenseQty : ""}
+                  placeholder={form.licenseType ? undefined : "Choose a type first"}
+                  onChange={(e) => set("licenseQty", Number(e.target.value))}
+                  className={inputClass}
+                />
+              </FieldLabel>
+              <FieldLabel label="Product / License Price (IDR)">
+                <MoneyInput value={form.licensePriceIdr} onChange={(v) => set("licensePriceIdr", v)} />
+              </FieldLabel>
+            </div>
+            <p className="text-[12px] text-[#6B7280]">
+              The License price counts toward the product&apos;s <strong>Products</strong> target; Installation and Maintenance count toward its{" "}
+              <strong>Services</strong> target. The customer&apos;s page lists the products and licenses from their Service Numbers.
+            </p>
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-1.5">
           <legend className="text-[12px] font-medium text-[#4B5563]">Price Service</legend>
           <div className="rounded-md border border-[#C9D0D7] px-3.5 py-3 space-y-3">
             {!form.installation && !showPm && !showCm && (
@@ -385,10 +486,18 @@ export function ServiceWindow({
               </p>
             )}
             <dl className="border-t border-[#E9ECEF] pt-2.5 space-y-1 text-[13px]">
+              <div className="flex justify-between gap-4">
+                <dt className="text-[#4B5563]">Products (License)</dt>
+                <dd className="tabular-nums">{formatCurrency(formPrice.products)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-[#4B5563]">Services (Installation + Maintenance)</dt>
+                <dd className="tabular-nums">{formatCurrency(formPrice.services)}</dd>
+              </div>
               {form.maintenance && (
-                <div className="flex justify-between gap-4">
-                  <dt className="text-[#4B5563]">Maintenance (PM + CM)</dt>
-                  <dd className="tabular-nums">{formatCurrency(formPrice.maintenance)}</dd>
+                <div className="flex justify-between gap-4 pl-3 text-[12.5px]">
+                  <dt className="text-[#6B7280]">of which Maintenance (PM + CM)</dt>
+                  <dd className="tabular-nums text-[#6B7280]">{formatCurrency(formPrice.maintenance)}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-4 font-semibold text-[#2B3036]">
@@ -449,39 +558,6 @@ export function ServiceWindow({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FieldLabel label="Solution">
-            <select
-              value={form.solutionId}
-              onChange={(e) => setForm((f) => ({ ...f, solutionId: e.target.value, solutionCategoryId: "" }))}
-              className={inputClass}
-            >
-              <option value="">— Select —</option>
-              {(lookups?.solutions ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                  {s.status !== "Active" ? ` (${s.status})` : ""}
-                </option>
-              ))}
-            </select>
-          </FieldLabel>
-          <FieldLabel label="Category">
-            <select
-              value={form.solutionCategoryId}
-              disabled={!form.solutionId || solutionCategories.length === 0}
-              onChange={(e) => set("solutionCategoryId", e.target.value)}
-              className={inputClass}
-            >
-              <option value="">{form.solutionId && solutionCategories.length === 0 ? "— No categories —" : "— Select —"}</option>
-              {solutionCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </FieldLabel>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FieldLabel label="Recog">
             <select
               value={form.recogStatus}
@@ -514,21 +590,10 @@ export function ServiceWindow({
         </div>
         <p className="-mt-2 text-[12px] text-[#6B7280]">
           Recog: the revenue is recognized. Its prices count on the Dashboard and toward the product&apos;s target for the period holding the Recog
-          Date (Installation → Products, Maintenance → Services).
+          Date (License → Products; Installation + Maintenance → Services).
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <FieldLabel label="Product">
-            <select value={form.productId} onChange={(e) => set("productId", e.target.value)} className={inputClass}>
-              <option value="">— Select —</option>
-              {(lookups?.products ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.status !== "Active" ? ` (${p.status})` : ""}
-                </option>
-              ))}
-            </select>
-          </FieldLabel>
           <FieldLabel label="Assigned PIC">
             <select value={form.picUserId} onChange={(e) => set("picUserId", e.target.value)} className={inputClass}>
               <option value="">— Unassigned —</option>

@@ -160,8 +160,8 @@ export function TargetDialog({
           </FieldLabel>
         </div>
         <p className="text-[12px] text-[#6B7280]">
-          Reached by this product&apos;s Service Numbers marked <strong>Recog</strong> with a Recog Date in the period: the Installation price counts
-          toward Products, the Maintenance (PM + CM) price toward Services.
+          Reached by this product&apos;s Service Numbers marked <strong>Recog</strong> with a Recog Date in the period: the License price counts
+          toward Products, the Installation and Maintenance (PM + CM) prices toward Services.
         </p>
       </div>
     </Dialog>

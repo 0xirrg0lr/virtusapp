@@ -1,15 +1,26 @@
 import { desc, eq, getTableColumns, sql } from "drizzle-orm";
-import { businessPartners, customers, db, serviceNumbers, users } from "@/db";
+import { businessPartners, customers, db, products, serviceNumbers, solutionCategories, solutions, users } from "@/db";
 import { decodeImage, parseDataUrl } from "@/server/pdf/images";
-import { badRequest, notFound, serialize } from "@/server/http";
-import type { CustomerItem, PartnerItem } from "@/shared/types";
+import { ApiError, badRequest, notFound, serialize } from "@/server/http";
+import type { CustomerItem, CustomerLicense, PartnerItem } from "@/shared/types";
 import { customerCreateSchema, partnerCreateSchema } from "@/shared/schemas";
+import { serviceStatusOf } from "@/shared/serviceRules";
 import type { z } from "zod";
 import { getCommentCounts, nextSequence } from "./common";
+import { findNameClash, nameTakenMessage, tidyName, type CompanyTable } from "./companyNames";
 import { moveToRecycleBin } from "./recycleBin";
+import { licenseTypeOf } from "./serviceView";
 
 type CustomerInput = z.output<typeof customerCreateSchema>;
 type PartnerInput = z.output<typeof partnerCreateSchema>;
+
+/** The name to store, after making sure no other customer (or partner) already has it: 409 otherwise. */
+async function freeName(kind: CompanyTable, name: string, exceptId?: number): Promise<string> {
+  const tidy = tidyName(name);
+  const clash = await findNameClash(kind, tidy, exceptId);
+  if (clash) throw new ApiError(409, nameTakenMessage(kind, clash));
+  return tidy;
+}
 
 // ---- Customers -------------------------------------------------------------
 
@@ -27,8 +38,48 @@ function checkLogo(logo: string): void {
   }
 }
 
-export async function listCustomers(): Promise<CustomerItem[]> {
-  const [rows, srvCounts, commentMap] = await Promise.all([
+/** Every customer's products and licenses, from their Service Numbers (newest first). */
+async function licensesByCustomer(): Promise<Map<number, CustomerLicense[]>> {
+  const rows = await db
+    .select({
+      customerId: serviceNumbers.customerId,
+      serviceId: serviceNumbers.id,
+      serviceNumber: serviceNumbers.serviceNumber,
+      serviceTitle: serviceNumbers.title,
+      endDate: serviceNumbers.endDate,
+      recogStatus: serviceNumbers.recogStatus,
+      productName: products.name,
+      productSku: products.sku,
+      solutionName: solutions.name,
+      solutionCategoryName: solutionCategories.name,
+      licenseType: serviceNumbers.licenseType,
+      licenseQty: serviceNumbers.licenseQty,
+    })
+    .from(serviceNumbers)
+    .leftJoin(products, eq(serviceNumbers.productId, products.id))
+    .leftJoin(solutions, eq(serviceNumbers.solutionId, solutions.id))
+    .leftJoin(solutionCategories, eq(serviceNumbers.solutionCategoryId, solutionCategories.id))
+    .orderBy(desc(serviceNumbers.createdAt));
+  const map = new Map<number, CustomerLicense[]>();
+  for (const { customerId, endDate, recogStatus, licenseType, licenseQty, ...r } of rows) {
+    const list = map.get(customerId) ?? [];
+    list.push({
+      ...r,
+      serviceStatus: serviceStatusOf({ endDate, recogStatus }),
+      licenseType: licenseTypeOf(licenseType),
+      licenseQty: licenseQty ?? 0,
+    });
+    map.set(customerId, list);
+  }
+  return map;
+}
+
+/**
+ * Customers with their service count; `withLicenses` adds the products and licenses from their
+ * Service Numbers (only for people who may see Service Numbers).
+ */
+export async function listCustomers(withLicenses = true): Promise<CustomerItem[]> {
+  const [rows, srvCounts, commentMap, licenseMap] = await Promise.all([
     db
       .select({
         item: listedColumns,
@@ -45,22 +96,30 @@ export async function listCustomers(): Promise<CustomerItem[]> {
       .from(serviceNumbers)
       .groupBy(serviceNumbers.customerId),
     getCommentCounts("customer"),
+    withLicenses ? licensesByCustomer() : new Map<number, CustomerLicense[]>(),
   ]);
   const srvMap = new Map(srvCounts.map((s) => [s.customerId, s.count]));
   return rows.map(({ item, ...refs }) =>
-    serialize({ ...item, ...refs, serviceCount: srvMap.get(item.id) ?? 0, commentCount: commentMap.get(item.id) ?? 0 })
+    serialize({
+      ...item,
+      ...refs,
+      serviceCount: srvMap.get(item.id) ?? 0,
+      commentCount: commentMap.get(item.id) ?? 0,
+      licenses: licenseMap.get(item.id) ?? [],
+    })
   );
 }
 
 export async function createCustomer(d: CustomerInput, actorId: number) {
   checkLogo(d.logo);
+  const name = await freeName("customers", d.name);
   const seq = await nextSequence(customers.id);
   const [created] = await db
     .insert(customers)
     .values({
       id: seq,
       code: `CUST-${String(seq).padStart(3, "0")}`,
-      name: d.name,
+      name,
       industry: d.industry,
       tier: d.tier,
       status: d.status,
@@ -78,9 +137,10 @@ export async function createCustomer(d: CustomerInput, actorId: number) {
 
 export async function updateCustomer(id: number, d: Partial<CustomerInput>) {
   if (d.logo !== undefined) checkLogo(d.logo);
+  const name = d.name !== undefined ? await freeName("customers", d.name, id) : undefined;
   const [updated] = await db
     .update(customers)
-    .set({ ...d, updatedAt: new Date() })
+    .set({ ...d, ...(name !== undefined && { name }), updatedAt: new Date() })
     .where(eq(customers.id, id))
     .returning({ ...listedColumns, hasLogo: sql<boolean>`${customers.logo} is not null` });
   if (!updated) throw notFound();
@@ -107,13 +167,14 @@ export async function listPartners(): Promise<PartnerItem[]> {
 }
 
 export async function createPartner(d: PartnerInput) {
+  const name = await freeName("business_partners", d.name);
   const seq = await nextSequence(businessPartners.id);
   const [created] = await db
     .insert(businessPartners)
     .values({
       id: seq,
       code: `PTR-${String(seq).padStart(3, "0")}`,
-      name: d.name,
+      name,
       partnerType: d.partnerType,
       tier: d.tier,
       specialization: d.specialization,
@@ -130,9 +191,10 @@ export async function createPartner(d: PartnerInput) {
 }
 
 export async function updatePartner(id: number, d: Partial<PartnerInput>) {
+  const name = d.name !== undefined ? await freeName("business_partners", d.name, id) : undefined;
   const [updated] = await db
     .update(businessPartners)
-    .set({ ...d, escalationEmail: d.escalationEmail === "" ? null : d.escalationEmail, updatedAt: new Date() })
+    .set({ ...d, ...(name !== undefined && { name }), escalationEmail: d.escalationEmail === "" ? null : d.escalationEmail, updatedAt: new Date() })
     .where(eq(businessPartners.id, id))
     .returning();
   if (!updated) throw notFound();

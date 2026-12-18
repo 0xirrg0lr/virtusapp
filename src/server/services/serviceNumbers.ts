@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, lte, ne, type SQL } from "drizzle-orm";
 import { businessPartners, customers, db, products, serviceNumbers, solutionCategories, solutions, users } from "@/db";
 import { ApiError, badRequest, definedFields, notFound, serialize } from "@/server/http";
-import { isUnlimitedCm, type RecogStatus, type ServiceStatus, type ServiceType } from "@/shared/constants";
+import { isUnlimitedCm, type LicenseType, type RecogStatus, type ServiceStatus, type ServiceType } from "@/shared/constants";
 import { serviceCreateSchema } from "@/shared/schemas";
 import { expiringHorizon, normalizeServiceTypes, servicePrice, serviceStatusOf } from "@/shared/serviceRules";
 import type { ServiceItem, ServiceSaveResponse } from "@/shared/types";
@@ -18,6 +18,7 @@ type CreateInput = z.output<typeof serviceCreateSchema>;
 const normalizeNumber = (n: string) => n.trim().toUpperCase();
 
 interface Breakdown {
+  licensePriceIdr: number;
   installPriceIdr: number;
   pmPriceIdr: number;
   pmCount: number;
@@ -28,11 +29,12 @@ interface Breakdown {
 /**
  * The price breakdown to store: parts of unticked types are cleared, a ticked PM / CM needs an amount
  * of at least 1 (except CM Option Unlimited, which has no CM amount), and the total Price Service =
- * Installation + Maintenance (PM + CM).
+ * License + Installation + Maintenance (PM + CM).
  */
 function priceBreakdown(types: ServiceType[], v: Breakdown, cmUnlimited: boolean): Breakdown & { priceIdr: number } {
   const has = (t: ServiceType) => types.includes(t);
   const parts: Breakdown = {
+    licensePriceIdr: v.licensePriceIdr,
     installPriceIdr: has("Installation") ? v.installPriceIdr : 0,
     pmPriceIdr: has("Preventive") ? v.pmPriceIdr : 0,
     pmCount: has("Preventive") ? v.pmCount : 0,
@@ -44,6 +46,27 @@ function priceBreakdown(types: ServiceType[], v: Breakdown, cmUnlimited: boolean
     throw badRequest("Enter the CM amount (how many corrective tickets): at least 1, or choose CM Option Unlimited");
   }
   return { ...parts, priceIdr: servicePrice({ serviceTypes: types, ...parts }).total };
+}
+
+interface License {
+  licenseQty: number;
+  licenseType: LicenseType | null;
+}
+
+/**
+ * The license to store. Nothing entered = no license. Otherwise it belongs to the service's Product and
+ * needs its type and a Qty of at least 1; a License price alone needs the Product too (it counts toward
+ * that product's Products target).
+ */
+function licenseFields(v: { licenseQty: number; licenseType: LicenseType | null; licensePriceIdr: number }, productId: number | null | undefined): License {
+  const qty = v.licenseQty || 0;
+  const type = v.licenseType ?? null;
+  if (!qty && !type && !v.licensePriceIdr) return { licenseQty: 0, licenseType: null };
+  if (!productId) throw badRequest("Choose the Product the license is for");
+  if (!qty && !type) return { licenseQty: 0, licenseType: null };
+  if (!type) throw badRequest("Choose the License Type: Perpetual, Subscription, Trial or NFR");
+  if (qty < 1) throw badRequest("Enter the License Qty: at least 1");
+  return { licenseQty: qty, licenseType: type };
 }
 
 function contractDate(value: string, label: string): Date {
@@ -127,6 +150,7 @@ export async function createServiceNumber(d: CreateInput, actorId: number): Prom
   await ensureNumberFree(number);
   const types = normalizeServiceTypes(d.serviceTypes);
   const price = priceBreakdown(types, d, isUnlimitedCm(d.cmOption));
+  const license = licenseFields({ ...d, licenseType: d.licenseType ?? null }, d.productId);
   const recog = recognition(d.recogStatus, d.recogDate);
   await checkSolution(d.solutionId, d.solutionCategoryId);
 
@@ -142,6 +166,7 @@ export async function createServiceNumber(d: CreateInput, actorId: number): Prom
       // Every new service is Active unless it is already Recog (Closed) or its contract is short or over.
       status: serviceStatusOf({ endDate: end, recogStatus: recog.recogStatus }),
       ...price,
+      ...license,
       startDate: start,
       endDate: end,
       customerId: d.customerId,
@@ -178,6 +203,7 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
   const price = priceBreakdown(
     effectiveTypes,
     {
+      licensePriceIdr: d.licensePriceIdr ?? was.licensePriceIdr,
       installPriceIdr: d.installPriceIdr ?? was.installPriceIdr,
       pmPriceIdr: d.pmPriceIdr ?? was.pmPriceIdr,
       pmCount: d.pmCount ?? was.pmCount,
@@ -185,6 +211,14 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
       cmCount: d.cmCount ?? was.cmCount,
     },
     cmUnlimited
+  );
+  const license = licenseFields(
+    {
+      licenseQty: d.licenseQty ?? was.licenseQty,
+      licenseType: d.licenseType !== undefined ? d.licenseType : was.licenseType,
+      licensePriceIdr: price.licensePriceIdr,
+    },
+    d.productId !== undefined ? d.productId : before.productId
   );
   await checkAmountsAgainstRecords(id, effectiveTypes, price.pmCount, price.cmCount, cmUnlimited);
   const recog =
@@ -207,6 +241,7 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
     solutionId: solutionId ?? null,
     solutionCategoryId: categoryId ?? null,
     ...price,
+    ...license,
     startDate: start,
     endDate: end,
     status: serviceStatusOf({ endDate: end, recogStatus: recog?.recogStatus ?? before.recogStatus }),
