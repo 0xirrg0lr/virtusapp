@@ -22,9 +22,9 @@ Bottom row — the current year (`year` in the payload is the server's year):
 
 | Box | Value | Note | Opens |
 |---|---|---|---|
-| Total Products Target *year* | Σ Products targets of *year* the user may see (all, or their assigned products) | achieved (License prices of Recog services in the period) and % — both value & note colored by achievement: `< 50%` red, `50%–99%` orange, `≥ 100%` green | *Target Product & Services* tab |
-| Total Services Target *year* | Σ Services targets of *year* | achieved (Installation + Maintenance prices) and % — colored `< 50%` red, `50%–99%` orange, `≥ 100%` green | *Target Product & Services* tab |
-| Recog *year* | Σ total price of services with a Recog Date in *year* (`recognition.recogThisYear`) | count + % of combined year target (`Products + Services`), colored `< 50%` red, `50%–99%` orange, `≥ 100%` green | `/services` |
+| Total Products Target *year* | Achieved License prices of Recog services in the period + `%` — colored `< 50%` red, `50%–99%` orange, `≥ 100%` green | Smaller black target figure (`Target Rp …`) for the products the user may see | *Target Product & Services* tab |
+| Total Services Target *year* | Achieved Installation + Maintenance prices + `%` — colored `< 50%` red, `50%–99%` orange, `≥ 100%` green | Smaller black target figure (`Target Rp …`) | *Target Product & Services* tab |
+| Recog *year* | Σ total price of services with a Recog Date in *year* (`recognition.recogThisYear`, default black) | count | `/services` |
 | Not Recog | Σ total price of services not yet Recog (any year) | count (warning when any) | `/services` |
 
 The two Recog boxes need `services:read`.
@@ -32,7 +32,7 @@ The two Recog boxes need `services:read`.
 ### Tabs
 | Tab | Content |
 |---|---|
-| **Overview** | Four stacked bar charts grouped by assigned user/PIC (Open vs Done): *Implementation Status* (Open vs Live), *POC Status* (Open vs Decided), *Preventive Maintenance* (current Open vs Completed visits), and *Corrective Maintenance* (Open vs Resolved tickets). |
+| **Overview** | Four PIC-scoped tables (*Implementation Status*, *POC Status*, *Preventive Maintenance*, *Corrective Maintenance*) showing `Project & Customer` and `Status` (matching each module's status). Regular users only see items where they are the assigned PIC (lead/engineer or Service Number PIC); **Super Admin** (`super_admin`) sees all items with each item's PIC shown. |
 | **Target Product & Services** | `TargetsPanel` — see [Products & Targets](products-targets-teams.md#dashboard-target-product--services). |
 | **Maintenance** | *Open incidents* (4 most recent tickets) and *Upcoming preventive maintenance* (next 4 current visits). |
 | **Alerts & Reminders** | Scheduled reminders (next 5 events) and the 6 most recent email log entries. |

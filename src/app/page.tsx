@@ -1,24 +1,29 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { KpiStrip } from "@/components/dashboard/KpiCard";
 import { DataGrid, GridPage, GridTabs, type GridColumn } from "@/components/grid/DataGrid";
-import { Mono, Pill, severityTone } from "@/components/grid/cells";
-import { ChartCard, EmptyChart } from "@/components/dashboard/ChartCard";
-import { StackedBarChart } from "@/components/dashboard/BarCharts";
-import { SERIES } from "@/components/dashboard/chartUtils";
+import { Mono, Pill, RECORD_STATUS_TONE, severityTone, type PillTone } from "@/components/grid/cells";
+import { ChartCard } from "@/components/dashboard/ChartCard";
 import { TargetsPanel } from "@/components/dashboard/TargetsPanel";
 import { percentOf } from "@/components/products/targets";
+import type { RecordStatus } from "@/shared/constants";
 import type { ProductTargetItem } from "@/shared/types";
 import { formatCurrency, formatDateTime, formatShortDate } from "@/lib/utils";
 
-interface PicBreakdown {
-  pic: string;
-  total: number;
-  open: number;
-  done: number;
+interface OverviewRow {
+  id: number;
+  code: string;
+  project: string;
+  customer: string;
+  status: string;
+  detail: string | null;
+  picName: string;
+  href: string;
 }
 
 interface DashboardPayload {
@@ -46,11 +51,12 @@ interface DashboardPayload {
   year: number;
   recognition: Record<"recog" | "notRecog" | "recogThisYear", { count: number; totalIdr: number; productsIdr: number; servicesIdr: number }>;
   targets: { all: boolean; items: ProductTargetItem[] };
-  byPic: {
-    implementations: PicBreakdown[];
-    poc: PicBreakdown[];
-    preventive: PicBreakdown[];
-    corrective: PicBreakdown[];
+  overview: {
+    all: boolean;
+    implementations: OverviewRow[];
+    poc: OverviewRow[];
+    preventive: OverviewRow[];
+    corrective: OverviewRow[];
   };
   recentCorrective: Array<{ id: number; ticketCode: string; title: string; severity: string; status: string; dueDate: string | null }>;
   upcomingPm: Array<{ id: number; planCode: string; title: string; frequency: string; status: string; scheduledDate: string }>;
@@ -68,16 +74,28 @@ function achievementTone(pct: number): "bad" | "orange" | "good" {
   return "bad";
 }
 
-function toPicRows(items: PicBreakdown[] | undefined) {
-  return (items ?? []).map((item) => ({
-    label: item.pic,
-    open: item.open,
-    done: item.done,
-  }));
+function overviewStatusTone(status: string): PillTone {
+  if (status in RECORD_STATUS_TONE) return RECORD_STATUS_TONE[status as RecordStatus];
+  switch (status) {
+    case "Go-Live":
+    case "Approved":
+      return "done";
+    case "UAT / Staging":
+    case "Active Trial":
+      return "normal";
+    case "Configuration":
+    case "Evaluation":
+      return "high";
+    case "Dropped":
+      return "critical";
+    default:
+      return "low";
+  }
 }
 
 export default function DashboardPage() {
   const { user, can } = useAuth();
+  const router = useRouter();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [tab, setTab] = useState<Tab>("Overview");
   const [loading, setLoading] = useState(true);
@@ -108,39 +126,66 @@ export default function DashboardPage() {
   const achievedProducts = sumTargets((t) => t.achievedProductsIdr);
   const totalServicesTarget = sumTargets((t) => t.targetServicesIdr);
   const achievedServices = sumTargets((t) => t.achievedServicesIdr);
-  const combinedTarget = totalProductsTarget + totalServicesTarget;
 
   const targetBox = (label: string, target: number, achieved: number) => {
     const pct = percentOf(achieved, target);
     const hasTarget = Boolean(data) && yearTargets.length > 0 && target > 0;
-    const tone = hasTarget ? achievementTone(pct) : ("neutral" as const);
+    const progressTone = hasTarget ? achievementTone(pct) : ("neutral" as const);
     return {
       label: `Total ${label} Target ${year}`,
-      value: loading && !data ? "…" : formatCurrency(target),
-      note: yearTargets.length ? `Achieved ${formatCurrency(achieved)} · ${pct}%` : `No targets for ${year} yet`,
-      tone,
-      valueTone: tone,
+      value:
+        loading && !data ? (
+          "…"
+        ) : (
+          <span className="inline-flex flex-wrap items-baseline gap-x-2">
+            <span>{formatCurrency(achieved)}</span>
+            {yearTargets.length > 0 && <span className="text-[15px] font-semibold">· {pct}%</span>}
+          </span>
+        ),
+      valueTone: progressTone,
+      note: yearTargets.length ? `Target ${formatCurrency(target)}` : `No targets for ${year} yet`,
+      tone: (yearTargets.length ? "dark" : "neutral") as "dark" | "neutral",
       onClick: () => setTab("Target Product & Services"),
     };
   };
 
-  const recogThisYearTotal = recog?.recogThisYear.totalIdr ?? 0;
-  const recogThisYearPct = percentOf(recogThisYearTotal, combinedTarget);
-  const hasCombinedTarget = Boolean(data) && yearTargets.length > 0 && combinedTarget > 0;
-  const recogTone = hasCombinedTarget ? achievementTone(recogThisYearPct) : ("neutral" as const);
-
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-  const impByPic = useMemo(() => toPicRows(data?.byPic?.implementations), [data]);
-  const pocByPic = useMemo(() => toPicRows(data?.byPic?.poc), [data]);
-  const pmByPic = useMemo(() => toPicRows(data?.byPic?.preventive), [data]);
-  const cmByPic = useMemo(() => toPicRows(data?.byPic?.corrective), [data]);
+  const overview = data?.overview;
+  const showAllPics = overview?.all ?? false;
+  const overviewScope = showAllPics ? "all PICs" : "assigned to you";
+  const overviewCols: GridColumn<OverviewRow>[] = [
+    {
+      key: "project",
+      header: "Project & Customer",
+      width: 320,
+      wrap: true,
+      value: (r) => `${r.project} ${r.customer}`,
+      render: (r) => (
+        <div className="leading-snug">
+          <Link href={r.href} className="font-medium text-[#1668AC] hover:underline">
+            {r.project}
+          </Link>
+          <span className="text-[#6B7280]"> · {r.customer}</span>
+          {showAllPics && <div className="text-[11px] text-[#6B7280]">PIC: {r.picName}</div>}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      width: 150,
+      value: (r) => r.status,
+      render: (r) => (
+        <div className="flex flex-col items-start gap-0.5">
+          <Pill tone={overviewStatusTone(r.status)}>{r.status}</Pill>
+          {r.detail && <span className="text-[11px] text-[#6B7280]">{r.detail}</span>}
+        </div>
+      ),
+    },
+  ];
 
-  const sumPicTotal = (items: PicBreakdown[] | undefined) => (items ?? []).reduce((s, r) => s + r.total, 0);
-  const impTotal = sumPicTotal(data?.byPic?.implementations);
-  const pocTotal = sumPicTotal(data?.byPic?.poc);
-  const pmTotal = sumPicTotal(data?.byPic?.preventive);
-  const cmTotal = sumPicTotal(data?.byPic?.corrective);
+  const openRow = (r: OverviewRow) => router.push(r.href);
 
   const incidentCols: GridColumn<DashboardPayload["recentCorrective"][number]>[] = [
     { key: "ticketCode", header: "Incident", width: 120, render: (r) => <Mono>{r.ticketCode}</Mono> },
@@ -168,6 +213,11 @@ export default function DashboardPage() {
     { key: "deliveryMode", header: "Delivery", width: 90 },
     { key: "status", header: "Status", width: 90 },
   ];
+
+  const impRows = overview?.implementations ?? [];
+  const pocRows = overview?.poc ?? [];
+  const pmRows = overview?.preventive ?? [];
+  const cmRows = overview?.corrective ?? [];
 
   return (
     <AppShell>
@@ -213,12 +263,8 @@ export default function DashboardPage() {
               ? [
                   {
                     label: `Recog ${year}`,
-                    value: loading && !data ? "…" : formatCurrency(recogThisYearTotal),
-                    note: hasCombinedTarget
-                      ? `${plural(recog?.recogThisYear.count ?? 0, "service number")} recognized · ${recogThisYearPct}%`
-                      : `${plural(recog?.recogThisYear.count ?? 0, "service number")} recognized this year`,
-                    tone: recogTone,
-                    valueTone: recogTone,
+                    value: loading && !data ? "…" : formatCurrency(recog?.recogThisYear.totalIdr ?? 0),
+                    note: `${plural(recog?.recogThisYear.count ?? 0, "service number")} recognized this year`,
                     href: "/services",
                   },
                   {
@@ -240,80 +286,76 @@ export default function DashboardPage() {
             {can("delivery:read") && (
               <ChartCard
                 title="Implementation Status"
-                subtitle={`${plural(impTotal, "project")} · ${m?.activeImplementations ?? 0} open · ${m?.liveImplementations ?? 0} live`}
+                subtitle={`${plural(impRows.length, "project")} · ${overviewScope}`}
                 href="/implementations"
+                flush
               >
-                {impByPic.length > 0 ? (
-                  <StackedBarChart
-                    rows={impByPic}
-                    series={[
-                      { key: "open", label: "Open", color: SERIES.orange },
-                      { key: "done", label: "Live", color: SERIES.blue },
-                    ]}
-                  />
-                ) : (
-                  <EmptyChart message="No implementation projects yet" />
-                )}
+                <DataGrid
+                  embedded
+                  columns={overviewCols}
+                  rows={impRows}
+                  getRowId={(r) => r.id}
+                  onOpen={openRow}
+                  maxHeight="320px"
+                  emptyMessage={showAllPics ? "No implementation projects yet" : "No implementations assigned to you"}
+                />
               </ChartCard>
             )}
 
             {can("delivery:read") && (
               <ChartCard
                 title="POC Status"
-                subtitle={`${plural(pocTotal, "POC")} · ${m?.activePocs ?? 0} open · ${m?.approvedPocs ?? 0} approved`}
+                subtitle={`${plural(pocRows.length, "POC")} · ${overviewScope}`}
                 href="/poc"
+                flush
               >
-                {pocByPic.length > 0 ? (
-                  <StackedBarChart
-                    rows={pocByPic}
-                    series={[
-                      { key: "open", label: "Open", color: SERIES.orange },
-                      { key: "done", label: "Decided", color: SERIES.blue },
-                    ]}
-                  />
-                ) : (
-                  <EmptyChart message="No POC records yet" />
-                )}
+                <DataGrid
+                  embedded
+                  columns={overviewCols}
+                  rows={pocRows}
+                  getRowId={(r) => r.id}
+                  onOpen={openRow}
+                  maxHeight="320px"
+                  emptyMessage={showAllPics ? "No POC records yet" : "No POCs assigned to you"}
+                />
               </ChartCard>
             )}
 
             {can("maintenance:read") && (
               <ChartCard
                 title="Preventive Maintenance"
-                subtitle={`${plural(pmTotal, "visit")} · ${m?.activePm ?? 0} open · ${m?.completedPm ?? 0} completed`}
+                subtitle={`${plural(pmRows.length, "record")} · ${overviewScope}`}
                 href="/preventive"
+                flush
               >
-                {pmByPic.length > 0 ? (
-                  <StackedBarChart
-                    rows={pmByPic}
-                    series={[
-                      { key: "open", label: "Open", color: SERIES.orange },
-                      { key: "done", label: "Completed", color: SERIES.blue },
-                    ]}
-                  />
-                ) : (
-                  <EmptyChart message="No preventive visits yet" />
-                )}
+                <DataGrid
+                  embedded
+                  columns={overviewCols}
+                  rows={pmRows}
+                  getRowId={(r) => r.id}
+                  onOpen={openRow}
+                  maxHeight="320px"
+                  emptyMessage={showAllPics ? "No preventive records yet" : "No preventive maintenance assigned to you"}
+                />
               </ChartCard>
             )}
 
             {can("maintenance:read") && (
               <ChartCard
                 title="Corrective Maintenance"
-                subtitle={`${plural(cmTotal, "ticket")} · ${m?.openCorrective ?? 0} open · ${m?.resolvedCorrective ?? 0} resolved`}
+                subtitle={`${plural(cmRows.length, "record")} · ${overviewScope}`}
                 href="/corrective"
+                flush
               >
-                {cmByPic.length > 0 ? (
-                  <StackedBarChart
-                    rows={cmByPic}
-                    series={[
-                      { key: "open", label: "Open", color: SERIES.orange },
-                      { key: "done", label: "Resolved", color: SERIES.blue },
-                    ]}
-                  />
-                ) : (
-                  <EmptyChart message="No corrective tickets yet" />
-                )}
+                <DataGrid
+                  embedded
+                  columns={overviewCols}
+                  rows={cmRows}
+                  getRowId={(r) => r.id}
+                  onOpen={openRow}
+                  maxHeight="320px"
+                  emptyMessage={showAllPics ? "No corrective records yet" : "No corrective maintenance assigned to you"}
+                />
               </ChartCard>
             )}
           </div>

@@ -1,13 +1,14 @@
 import React from "react";
 import Link from "next/link";
 
-type Tone = "good" | "bad" | "warn" | "orange" | "neutral";
+type Tone = "good" | "bad" | "warn" | "orange" | "dark" | "neutral";
 
 const TONE: Record<Tone, string> = {
   good: "text-[#15803D]",
   bad: "text-[#D92023]",
   warn: "text-[#B45309]",
   orange: "text-[#EA580C]",
+  dark: "text-[#2B3036]",
   neutral: "text-[#6B7280]",
 };
 
@@ -16,6 +17,7 @@ const VALUE_TONE: Record<Tone, string> = {
   bad: "text-[#D92023]",
   warn: "text-[#B45309]",
   orange: "text-[#EA580C]",
+  dark: "text-[#2B3036]",
   neutral: "text-[#2B3036]",
 };
 

@@ -44,7 +44,7 @@ Rupiah. Request schemas are in `src/shared/schemas.ts`; response types in `src/s
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| GET | `/api/dashboard` | `dashboard:read` | Runs scheduled checks (≤ 1/min). Returns `metrics`, `pipelineByStage`, `recognition`, `targets { all, items }`, `byPic { implementations, poc, preventive, corrective }`, `incidentsByCustomer`, `upcomingWorkload` (12 weeks), `recentCorrective`, `upcomingPm`, `upcomingEvents`, `recentAlerts`. |
+| GET | `/api/dashboard` | `dashboard:read` | Runs scheduled checks (≤ 1/min). Returns `metrics`, `pipelineByStage`, `recognition`, `targets { all, items }`, `overview { all, implementations, poc, preventive, corrective }` (all items for `super_admin`, assigned PIC items only for other users), `incidentsByCustomer`, `upcomingWorkload` (12 weeks), `recentCorrective`, `upcomingPm`, `upcomingEvents`, `recentAlerts`. |
 | GET | `/api/reports` | `reports:read` | JSON summary (see [Reports](features/dashboard-reports-notifications.md#reports-reports)). |
 | GET | `/api/reports?format=csv&scope=all\|corrective\|preventive\|services\|pipeline` | `reports:read` **and** `reports:export` | `text/csv` attachment. |
 | POST | `/api/reports` | `reports:export` | `{ recipients: email[], subject? }` → `{ dispatch }` (email digest). |

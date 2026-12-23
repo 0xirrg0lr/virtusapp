@@ -13,6 +13,7 @@ import {
   emailAlertLogs,
   events,
   implementations,
+  maintenanceRecords,
   pipelineDeals,
   pocRecords,
   preventiveMaintenances,
@@ -37,6 +38,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     pocRows,
     dealRows,
     srvRows,
+    recordRows,
     custRows,
     partnerRows,
     productRows,
@@ -50,6 +52,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     db.select().from(pocRecords).orderBy(desc(pocRecords.createdAt)),
     db.select().from(pipelineDeals).orderBy(desc(pipelineDeals.createdAt)),
     db.select().from(serviceNumbers),
+    db.select().from(maintenanceRecords).orderBy(desc(maintenanceRecords.createdAt)),
     db.select({ id: customers.id, name: customers.name }).from(customers),
     db.select().from(businessPartners),
     db.select().from(products),
@@ -117,49 +120,121 @@ export async function getDashboard(user: AuthenticatedUser) {
     .sort((a, b) => b.total - a.total || a.customer.localeCompare(b.customer))
     .slice(0, 6);
 
-  // Per-PIC breakdown (Open vs Done) for the Dashboard Overview charts.
-  // Falls back to the Service Number's PIC when an item has no direct lead/assignee.
+  // PIC-scoped Overview tables: Super Admin sees every item; all other users see only items
+  // where they are the assigned PIC (lead/engineer, falling back to the Service Number PIC).
+  const isSuperAdmin = user.roleSlug === "super_admin";
   const userName = new Map(userRows.map((u) => [u.id, u.name]));
+  const serviceById = new Map(srvRows.map((s) => [s.id, s]));
   const servicePic = new Map(srvRows.map((s) => [s.id, s.picUserId]));
-  const groupByPic = <T,>(
-    rows: T[],
-    picIdOf: (row: T) => number | null | undefined,
-    isOpen: (row: T) => boolean
-  ) => {
-    const map = new Map<string, { pic: string; total: number; open: number; done: number }>();
-    for (const row of rows) {
-      const picId = picIdOf(row);
-      const pic = (picId && userName.get(picId)) || "Unassigned";
-      const entry = map.get(pic) ?? { pic, total: 0, open: 0, done: 0 };
-      entry.total += 1;
-      if (isOpen(row)) entry.open += 1;
-      else entry.done += 1;
-      map.set(pic, entry);
-    }
-    return [...map.values()].sort((a, b) => b.total - a.total || a.pic.localeCompare(b.pic));
-  };
 
-  const byPic = {
-    implementations: groupByPic(
-      impRows,
-      (i) => i.leadUserId ?? (i.serviceNumberId ? servicePic.get(i.serviceNumberId) : null),
-      (i) => i.status !== "Go-Live"
-    ),
-    poc: groupByPic(
-      pocRows,
-      (p) => p.leadUserId,
-      (p) => !isPocFinished(p.outcome)
-    ),
-    preventive: groupByPic(
-      pmRows.filter((p) => currentPm.has(p.id) || p.status === "Completed"),
-      (p) => p.assigneeId ?? (p.serviceNumberId ? servicePic.get(p.serviceNumberId) : null),
-      (p) => currentPm.has(p.id)
-    ),
-    corrective: groupByPic(
-      cmRows,
-      (c) => c.assigneeId ?? (c.serviceNumberId ? servicePic.get(c.serviceNumberId) : null),
-      (c) => !isCorrectiveDone(c.status)
-    ),
+  // Current (lowest-sequence open) visit / ticket per maintenance record.
+  const currentPmByRecord = new Map<number, (typeof pmRows)[number]>();
+  for (const p of [...pmRows].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))) {
+    if (p.recordId && p.status !== "Completed" && !currentPmByRecord.has(p.recordId)) {
+      currentPmByRecord.set(p.recordId, p);
+    }
+  }
+  const currentCmByRecord = new Map<number, (typeof cmRows)[number]>();
+  for (const c of [...cmRows].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))) {
+    if (c.recordId && !isCorrectiveDone(c.status) && !currentCmByRecord.has(c.recordId)) {
+      currentCmByRecord.set(c.recordId, c);
+    }
+  }
+
+  const overviewImplementations = impRows
+    .filter((i) => {
+      const picId = i.leadUserId ?? (i.serviceNumberId ? servicePic.get(i.serviceNumberId) : null);
+      return isSuperAdmin || picId === user.id;
+    })
+    .sort((a, b) => Number(a.status === "Go-Live") - Number(b.status === "Go-Live") || b.createdAt.getTime() - a.createdAt.getTime())
+    .map((i) => {
+      const picId = i.leadUserId ?? (i.serviceNumberId ? servicePic.get(i.serviceNumberId) : null);
+      return {
+        id: i.id,
+        code: i.projectCode,
+        project: i.title,
+        customer: (i.customerId && customerName.get(i.customerId)) || "—",
+        status: i.status,
+        detail: null as string | null,
+        picName: (picId && userName.get(picId)) || "Unassigned",
+        href: `/implementations?open=${i.id}`,
+      };
+    });
+
+  const overviewPoc = pocRows
+    .filter((p) => isSuperAdmin || p.leadUserId === user.id)
+    .sort((a, b) => Number(isPocFinished(a.outcome)) - Number(isPocFinished(b.outcome)) || b.createdAt.getTime() - a.createdAt.getTime())
+    .map((p) => ({
+      id: p.id,
+      code: p.pocCode,
+      project: p.title,
+      customer: (p.customerId && customerName.get(p.customerId)) || "—",
+      status: p.outcome === "Dropped" ? "Dropped" : p.status,
+      detail: null as string | null,
+      picName: (p.leadUserId && userName.get(p.leadUserId)) || "Unassigned",
+      href: `/poc?open=${p.id}`,
+    }));
+
+  const overviewPreventive = recordRows
+    .filter((rec) => rec.kind === "preventive")
+    .flatMap((rec) => {
+      const srv = serviceById.get(rec.serviceNumberId);
+      if (!srv) return [];
+      const cur = currentPmByRecord.get(rec.id) ?? null;
+      const assigned = srv.picUserId === user.id || cur?.assigneeId === user.id;
+      if (!isSuperAdmin && !assigned) return [];
+      const picId = cur?.assigneeId ?? srv.picUserId;
+      return [
+        {
+          id: rec.id,
+          code: rec.recordCode,
+          project: srv.title,
+          customer: customerName.get(srv.customerId) || "—",
+          status: rec.status,
+          detail: cur ? cur.status : null,
+          picName: (picId && userName.get(picId)) || "Unassigned",
+          href: `/preventive/${rec.id}`,
+          _rank: (rec.status === "PO/Closed" ? 2 : cur ? 0 : 1),
+          _created: rec.createdAt.getTime(),
+        },
+      ];
+    })
+    .sort((a, b) => a._rank - b._rank || b._created - a._created)
+    .map(({ _rank: _r, _created: _c, ...row }) => row);
+
+  const overviewCorrective = recordRows
+    .filter((rec) => rec.kind === "corrective")
+    .flatMap((rec) => {
+      const srv = serviceById.get(rec.serviceNumberId);
+      if (!srv) return [];
+      const cur = currentCmByRecord.get(rec.id) ?? null;
+      const assigned = srv.picUserId === user.id || cur?.assigneeId === user.id;
+      if (!isSuperAdmin && !assigned) return [];
+      const picId = cur?.assigneeId ?? srv.picUserId;
+      return [
+        {
+          id: rec.id,
+          code: rec.recordCode,
+          project: srv.title,
+          customer: customerName.get(srv.customerId) || "—",
+          status: rec.status,
+          detail: cur ? cur.status : null,
+          picName: (picId && userName.get(picId)) || "Unassigned",
+          href: `/corrective/${rec.id}`,
+          _rank: (cur ? 0 : rec.status === "PO/Closed" ? 2 : 1),
+          _created: rec.createdAt.getTime(),
+        },
+      ];
+    })
+    .sort((a, b) => a._rank - b._rank || b._created - a._created)
+    .map(({ _rank: _r, _created: _c, ...row }) => row);
+
+  const overview = {
+    all: isSuperAdmin,
+    implementations: overviewImplementations,
+    poc: overviewPoc,
+    preventive: overviewPreventive,
+    corrective: overviewCorrective,
   };
 
   // Upcoming workload: next 12 weeks, bucketed by week (Monday start)
@@ -245,7 +320,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     pipelineByStage,
     recognition,
     targets: { all: allTargets, items: await targetsPromise },
-    byPic,
+    overview,
     incidentsByCustomer,
     upcomingWorkload,
     recentCorrective: cmRows.slice(0, 4),
