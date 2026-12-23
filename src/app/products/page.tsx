@@ -368,6 +368,7 @@ function ProductWindow({
   const [view, setView] = useState<"details" | "targets">("details");
   const [form, setForm] = useState({ name: "", description: "", status: "Active", logo: "", logoRemoved: false });
   const [saving, setSaving] = useState(false);
+  const [cleanSeq, setCleanSeq] = useState(0);
   const canWrite = can("products:write");
 
   const openId = existing?.id ?? (product === "new" ? "new" : null);
@@ -403,6 +404,7 @@ function ProductWindow({
       if (!res.ok) return notify(data.error || "Failed to save the product", "error");
       notify(existing ? "Product updated" : `${data.item.name} added: you can now add its targets`);
       setForm((f) => ({ ...f, logo: "", logoRemoved: false }));
+      setCleanSeq((n) => n + 1);
       await onSaved({
         ...data.item,
         serviceCount: existing?.serviceCount ?? 0,
@@ -421,6 +423,7 @@ function ProductWindow({
       onClose={onClose}
       title={existing ? existing.name : "New Product"}
       subtitle={existing?.status}
+      cleanKey={cleanSeq}
       canDelete={Boolean(existing && can("products:delete"))}
       onDelete={() => {
         if (existing) onDelete(existing);
@@ -440,7 +443,7 @@ function ProductWindow({
       )}
 
       {view === "details" && (
-        <form onSubmit={save} className="space-y-4">
+        <form onSubmit={save} data-record-form className="space-y-4">
           {!existing && (
             <p className="text-[12.5px] text-[#4B5563]">Enter the product first. Once it is saved, its Targets tab opens so you can add targets of the year.</p>
           )}
@@ -558,6 +561,7 @@ function SolutionWindow({
   const [newCategory, setNewCategory] = useState("");
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cleanSeq, setCleanSeq] = useState(0);
   const canWrite = can("products:write");
 
   const openId = existing?.id ?? (solution === "new" ? "new" : null);
@@ -610,7 +614,10 @@ function SolutionWindow({
       payload,
       existing ? "Solution updated" : `${form.name} saved: now add its categories`
     );
-    if (ok && !existing) setView("categories");
+    if (ok) {
+      setCleanSeq((n) => n + 1);
+      if (!existing) setView("categories");
+    }
   };
 
   const addCategory = async (e: React.FormEvent) => {
@@ -636,6 +643,7 @@ function SolutionWindow({
       onClose={onClose}
       title={existing ? existing.name : "New Solution"}
       subtitle={existing ? [existing.productName, SOLUTION_STATUS_LABELS[existing.status as keyof typeof SOLUTION_STATUS_LABELS]].filter(Boolean).join(" · ") : undefined}
+      cleanKey={cleanSeq}
       canDelete={Boolean(existing && can("products:delete"))}
       onDelete={() => {
         if (existing) onDelete(existing);
@@ -655,7 +663,7 @@ function SolutionWindow({
       )}
 
       {view === "details" && (
-        <form onSubmit={save} className="space-y-4">
+        <form onSubmit={save} data-record-form className="space-y-4">
           {!existing && <p className="text-[12.5px] text-[#4B5563]">Enter the solution first. Once it is saved, add its categories in the Categories tab.</p>}
           <fieldset disabled={!canWrite} className="space-y-4">
             <FieldLabel label="Product (Parent)">

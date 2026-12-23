@@ -29,6 +29,8 @@ interface RecordModalProps {
   entityId?: number | null;
   canDelete?: boolean;
   onDelete?: () => Promise<void> | void;
+  /** Change this value whenever the record inside the modal is saved to clear the unsaved-changes guard. */
+  cleanKey?: string | number | null;
   /** Show the simple notes thread (modules without an Activity History). */
   showComments?: boolean;
   children: React.ReactNode;
@@ -43,6 +45,7 @@ export function RecordModal({
   entityId,
   canDelete,
   onDelete,
+  cleanKey,
   showComments = true,
   children,
 }: RecordModalProps) {
@@ -50,12 +53,31 @@ export function RecordModal({
   const [dirty, setDirty] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const closeAfterSaveRef = useRef(false);
+  const prevCleanKeyRef = useRef(cleanKey);
 
   // A fresh record (or reopening) starts clean.
   useEffect(() => {
     setDirty(false);
     setConfirmOpen(false);
   }, [open, entityId, title]);
+
+  // Clear pending close-after-save whenever the modal opens or closes.
+  useEffect(() => {
+    closeAfterSaveRef.current = false;
+  }, [open]);
+
+  // Saving a record while keeping the modal open clears dirty (and closes if triggered from the prompt).
+  useEffect(() => {
+    if (prevCleanKeyRef.current === cleanKey) return;
+    prevCleanKeyRef.current = cleanKey;
+    setDirty(false);
+    setConfirmOpen(false);
+    if (closeAfterSaveRef.current) {
+      closeAfterSaveRef.current = false;
+      onClose();
+    }
+  }, [cleanKey, onClose]);
 
   /** Close, but ask first when the form has unsaved edits. */
   const requestClose = useCallback(() => {
@@ -93,13 +115,18 @@ export function RecordModal({
   // Any edit inside the drawer (except areas marked data-ignore-dirty) marks it dirty.
   const markDirty = (e: React.FormEvent) => {
     const target = e.target as HTMLElement;
-    if (!target.closest("[data-ignore-dirty]")) setDirty(true);
+    if (!target.closest("[data-ignore-dirty]")) {
+      closeAfterSaveRef.current = false;
+      setDirty(true);
+    }
   };
 
   const saveFromPrompt = () => {
     setConfirmOpen(false);
     const form = bodyRef.current?.querySelector<HTMLFormElement>("form[data-record-form]") ?? bodyRef.current?.querySelector("form");
-    form?.requestSubmit();
+    if (!form) return;
+    closeAfterSaveRef.current = true;
+    form.requestSubmit();
   };
   const [commentText, setCommentText] = useState("");
   const [sendingComment, setSendingComment] = useState(false);

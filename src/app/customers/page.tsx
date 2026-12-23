@@ -132,6 +132,7 @@ export default function CustomersPartnersPage() {
   const [editingCustomer, setEditingCustomer] = useState<CustomerRow | null>(null);
   const [editingPartner, setEditingPartner] = useState<PartnerRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cleanSeq, setCleanSeq] = useState(0);
 
   const [custForm, setCustForm] = useState({
     name: "",
@@ -288,6 +289,7 @@ export default function CustomersPartnersPage() {
         }
         const saved = data.item as CustomerRow;
         notify(editingCustomer ? "Customer updated" : "Customer added: you can now add contacts in the Contact tab");
+        setCleanSeq((n) => n + 1);
         await Promise.all([loadAll(), refreshLookups()]);
         setCustForm((f) => ({ ...f, logo: "" }));
         if (!editingCustomer) {
@@ -315,6 +317,7 @@ export default function CustomersPartnersPage() {
         }
         const saved = data.item as PartnerRow;
         notify(editingPartner ? "Business partner updated" : "Business partner added: you can now add contacts in the Contact tab");
+        setCleanSeq((n) => n + 1);
         await Promise.all([loadAll(), refreshLookups()]);
         if (!editingPartner) {
           setEditingPartner(saved);
@@ -645,6 +648,7 @@ export default function CustomersPartnersPage() {
         subtitle={tab === "customers" ? editingCustomer?.code : editingPartner?.code}
         entityType={tab === "customers" ? "customer" : undefined}
         entityId={tab === "customers" ? editingCustomer?.id : undefined}
+        cleanKey={cleanSeq}
         showComments={tab === "customers" && customerView === "details"}
         canDelete={Boolean((editingCustomer || editingPartner) && can("customers:delete"))}
         onDelete={handleDelete}
@@ -666,7 +670,7 @@ export default function CustomersPartnersPage() {
             )}
 
             {customerView === "details" && (
-              <form onSubmit={handleSave} className="space-y-4">
+              <form onSubmit={handleSave} data-record-form className="space-y-4">
                 {!editingCustomer && (
                   <p className="text-[12.5px] text-[#4B5563]">
                     Save the customer details first. Once saved, the <strong>Contact</strong> and <strong>History</strong> tabs will open.
@@ -823,7 +827,7 @@ export default function CustomersPartnersPage() {
             )}
 
             {partnerView === "details" && (
-              <form onSubmit={handleSave} className="space-y-4">
+              <form onSubmit={handleSave} data-record-form className="space-y-4">
                 {!editingPartner && (
                   <p className="text-[12.5px] text-[#4B5563]">
                     Save the business partner details first. Once saved, the <strong>Contact</strong> tab opens to record contacts.

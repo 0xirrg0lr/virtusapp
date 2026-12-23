@@ -99,7 +99,8 @@ the title and code, Delete and Close; the body scrolls with the form's Save bar 
 - `entityType` + `entityId` + `showComments` (default true) → comments thread below the form.
 - Tracks unsaved edits (any input inside, except `[data-ignore-dirty]`) and asks before closing; **Esc**,
   the back link, Close, and a sidebar / top-bar link to the same page (`SHELL_NAVIGATE_EVENT` from
-  `AppShell`) all close it through that check.
+  `AppShell`) all close it through that check. Passing `cleanKey` clears the unsaved-changes guard immediately
+  after a successful save when the modal stays open (e.g. Products, Solutions, Customers, Business Partners).
 - `canDelete` / `onDelete` → delete button with confirmation.
 
 Small prompts stay small: `Dialog` (confirmations, unsaved changes, Multisort, ticket count, Update Ticket,
