@@ -193,8 +193,10 @@ tables: { revisions, servers, timeline, actions, postcheck, shots } }` (`src/sha
 - `CM_FIELDS` lists every field in document order. `fixed: true` fields are template text (titles, headings,
   standard paragraphs) — the app locks them in the editor. `custSignDate` is optional (the customer signs later).
 - `CM_TABLE_DEFS` defines each table's columns and minimum rows (1 for all except `shots`, 0).
-- Images (logos, signatures, screenshots) are PNG or JPEG data URLs, ≤ ~9 MB each; the editor downsizes to
-  1800 px and re-encodes. The whole JSON is limited to 40 M characters (413 otherwise).
+- Images (logos, signatures, screenshots) are PNG or JPEG data URLs, ≤ ~9 MB each; logos (`logoCustomer` and
+  `logoVendor`) are auto-trimmed and centered into a fixed **600 × 240 px** canvas (matching the identical
+  `2.0 in × 0.8 in` cover slots), while screenshots are downsized to 1800 px. The whole JSON is limited to
+  40 M characters (413 otherwise).
 
 ### Prefill (`buildPrefill()`)
 A new report starts from the ticket: customer, product (or service name), ticket code, execution date/start

@@ -217,6 +217,7 @@ rate-limited (60 s) and never throws.
 | `document.ts` | `PdfPage`, `PdfInfo`, `FONT_RESOURCE`, `buildPdf(pages, images, size, info)` — writes objects, xref and trailer. |
 | `fonts.ts` | `FontKey` (`R`, `B`, `I`, `BI`), `FONT_NAMES` (Helvetica family), `encodeWinAnsi`, `textWidth`, `pdfString`. Common Unicode spaces/bullets are substituted; other characters outside Windows-1252 print as `?`. |
 | `images.ts` | `PdfImage`, `UnsupportedImageError`, `parseDataUrl`, `decodeImage` (JPEG passthrough / PNG), `decodePng` (all filters, palette, alpha → SMask). |
+| `logoNormalize.ts` | `encodePngRgba`, `fitRgbaToFixedCanvas`, `normalizeLogoDataUrl` — auto-trims outer whitespace/transparency and centers PNG logos onto a fixed 600 × 240 canvas. |
 | `layout.ts` | `rgb`, `Run`, `Line`, `styleFont`, `wrap(runs, maxWidth, size)`, `Layout` (cursor, page breaks, drawing), table helpers `textItems`, `gapItem`, `drawTable` (row splitting, repeated headers). |
 | `cmReportPdf.ts` | `reportDate(v, long?)` (Indonesian date formats), `renderCmReportPdf(data, info)` → `{ pdf, pages }` (two-pass render for the table of contents). |
 

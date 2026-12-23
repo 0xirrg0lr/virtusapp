@@ -132,7 +132,8 @@
   }
   .img-slot.has-img:hover .clear { display: block; }
   .logo-cust { width: 2in; height: 0.8in; }
-  .logo-vendor { width: 2.2in; height: 0.8in; margin-left: auto; border-style: dotted; }
+  .logo-vendor { width: 2in; height: 0.8in; margin-left: auto; border-style: dotted; }
+  .logo-cust img, .logo-vendor img { width: 100%; height: 100%; object-fit: contain; }
   .img-slot .ph.hint { font-weight: 400; color: var(--muted); }
   body:not(.editing) .img-slot:not(.has-img) .ph.hint { visibility: hidden; }
   .logo-vendor.has-img { justify-content: flex-end; }
@@ -871,7 +872,7 @@
       slot.append(img, clr);
     }
   }
-  function fileToDataUrl(file) {
+  function fileToDataUrl(file, isLogo) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(reader.error);
@@ -880,11 +881,48 @@
         img.onerror = () => reject(new Error('Gambar tidak bisa dibaca'));
         img.onload = () => {
           // Always re-encode through a canvas, so every picture is a plain PNG or JPEG (what the PDF can embed).
-          const scale = Math.min(1, MAX_IMG_PX / Math.max(img.width, img.height));
           const cv = document.createElement('canvas');
-          cv.width = Math.max(1, Math.round(img.width * scale)); cv.height = Math.max(1, Math.round(img.height * scale));
-          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-          const png = file.type !== 'image/jpeg' ? cv.toDataURL('image/png') : '';
+          if (isLogo) {
+            // Fixed 600 × 240 frame with auto-trimmed outer margins so customer and partner logos match.
+            const W = 600, H = 240, PAD = 16;
+            const srcScale = Math.min(1, 1600 / Math.max(img.width, img.height));
+            const sw = Math.max(1, Math.round(img.width * srcScale));
+            const sh = Math.max(1, Math.round(img.height * srcScale));
+            const tmp = document.createElement('canvas');
+            tmp.width = sw; tmp.height = sh;
+            const tctx = tmp.getContext('2d');
+            tctx.drawImage(img, 0, 0, sw, sh);
+            let x0 = 0, y0 = 0, x1 = sw - 1, y1 = sh - 1;
+            try {
+              const d = tctx.getImageData(0, 0, sw, sh).data;
+              const isBg = (i, tw) => d[i + 3] <= 12 || (tw && d[i] >= 245 && d[i + 1] >= 245 && d[i + 2] >= 245);
+              const corners = [0, (sw - 1) * 4, (sh - 1) * sw * 4, ((sh - 1) * sw + (sw - 1)) * 4];
+              const tw = corners.filter((i) => isBg(i, true)).length >= 3;
+              let minX = sw, minY = sh, maxX = -1, maxY = -1;
+              for (let y = 0; y < sh; y++) {
+                for (let x = 0; x < sw; x++) {
+                  const i = (y * sw + x) * 4;
+                  if (!isBg(i, tw)) {
+                    if (x < minX) minX = x; if (x > maxX) maxX = x;
+                    if (y < minY) minY = y; if (y > maxY) maxY = y;
+                  }
+                }
+              }
+              if (maxX >= minX && maxY >= minY) { x0 = minX; y0 = minY; x1 = maxX; y1 = maxY; }
+            } catch {}
+            const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+            const sc = Math.min((W - PAD * 2) / cw, (H - PAD * 2) / ch);
+            const dw = Math.max(1, Math.round(cw * sc)), dh = Math.max(1, Math.round(ch * sc));
+            cv.width = W; cv.height = H;
+            const ctx = cv.getContext('2d');
+            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(tmp, x0, y0, cw, ch, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
+          } else {
+            const scale = Math.min(1, MAX_IMG_PX / Math.max(img.width, img.height));
+            cv.width = Math.max(1, Math.round(img.width * scale)); cv.height = Math.max(1, Math.round(img.height * scale));
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          }
+          const png = (isLogo || file.type !== 'image/jpeg') ? cv.toDataURL('image/png') : '';
           if (png && png.length < 1.5e6) return resolve(png);
           // JPEG has no transparency: put the picture on white first.
           const flat = document.createElement('canvas');
@@ -900,7 +938,8 @@
   }
   async function loadImageInto(slot, file) {
     if (!file || !file.type.startsWith('image/')) return;
-    try { setImage(slot, await fileToDataUrl(file)); changed(); }
+    const isLogo = slot.dataset.img === 'logoCustomer' || slot.dataset.img === 'logoVendor';
+    try { setImage(slot, await fileToDataUrl(file, isLogo)); changed(); }
     catch (e) { flash('Gagal memuat gambar'); }
   }
   let pickTarget = null;

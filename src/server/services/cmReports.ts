@@ -10,6 +10,7 @@ import type { AuthenticatedUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { ApiError, badRequest, notFound, serialize } from "@/server/http";
 import { renderCmReportPdf } from "@/server/pdf/cmReportPdf";
+import { normalizeLogoDataUrl } from "@/server/pdf/logoNormalize";
 import {
   CM_SEVERITY_BY_PRIORITY,
   cmReportProblems,
@@ -101,13 +102,22 @@ const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 let virtusLogoUrl: string | null = null;
 
-/** PT Virtus Technology Indonesia's logo (public/images/virtus-logo-full.png) as a data URL. */
+/** PT Virtus Technology Indonesia's logo (public/images/virtus-logo-full.png), normalized to fixed logo size. */
 export async function virtusLogo(): Promise<string> {
   if (!virtusLogoUrl) {
     const png = await readFile(path.join(process.cwd(), "public", "images", "virtus-logo-full.png"));
-    virtusLogoUrl = `data:image/png;base64,${png.toString("base64")}`;
+    virtusLogoUrl = normalizeLogoDataUrl(`data:image/png;base64,${png.toString("base64")}`);
   }
   return virtusLogoUrl;
+}
+
+function normalizeLogoQuietly(url: string | undefined): string | undefined {
+  if (!url) return url;
+  try {
+    return normalizeLogoDataUrl(url);
+  } catch {
+    return url;
+  }
 }
 
 /**
@@ -249,7 +259,15 @@ export async function saveCmReportDraft(ticketId: number, data: CmReportData): P
  */
 export async function confirmCmReport(ticketId: number, input: { data: CmReportData; notifyCustomer: boolean }, actor: AuthenticatedUser) {
   const ctx = await editableContext(ticketId);
-  const data = await withLogos(input.data, ctx);
+  const raw = await withLogos(input.data, ctx);
+  const data: CmReportData = {
+    ...raw,
+    images: {
+      ...(raw.images ?? {}),
+      ...(raw.images?.logoCustomer ? { logoCustomer: normalizeLogoQuietly(raw.images.logoCustomer)! } : {}),
+      ...(raw.images?.logoVendor ? { logoVendor: normalizeLogoQuietly(raw.images.logoVendor)! } : {}),
+    },
+  };
   checkSize(data);
   const problems = cmReportProblems(data);
   if (problems.length) {

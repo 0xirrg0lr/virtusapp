@@ -1,6 +1,6 @@
 import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { businessPartners, customers, db, products, serviceNumbers, solutionCategories, solutions, users } from "@/db";
-import { decodeImage, parseDataUrl } from "@/server/pdf/images";
+import { normalizeLogoDataUrl } from "@/server/pdf/logoNormalize";
 import { ApiError, badRequest, notFound, serialize } from "@/server/http";
 import type { CustomerItem, CustomerLicense, PartnerItem } from "@/shared/types";
 import { customerCreateSchema, partnerCreateSchema } from "@/shared/schemas";
@@ -27,12 +27,10 @@ async function freeName(kind: CompanyTable, name: string, exceptId?: number): Pr
 /** Every customer column except the logo itself (lists stay small; the logo is served on its own). */
 const { logo: _logo, ...listedColumns } = getTableColumns(customers);
 
-/** The logo must be a picture reports can print (PNG / JPEG that decodes). */
-function checkLogo(logo: string): void {
-  const parsed = parseDataUrl(logo);
+/** Validate and normalize the logo (PNG logos are auto-trimmed into a fixed 600 × 240 canvas). */
+function prepareLogo(logo: string): string {
   try {
-    if (!parsed) throw new Error();
-    decodeImage(parsed.bytes);
+    return normalizeLogoDataUrl(logo);
   } catch {
     throw badRequest("The logo picture can't be read: upload a PNG or JPEG file");
   }
@@ -111,7 +109,7 @@ export async function listCustomers(withLicenses = true): Promise<CustomerItem[]
 }
 
 export async function createCustomer(d: CustomerInput, actorId: number) {
-  checkLogo(d.logo);
+  const logo = prepareLogo(d.logo);
   const name = await freeName("customers", d.name);
   const seq = await nextSequence(customers.id);
   const [created] = await db
@@ -128,7 +126,7 @@ export async function createCustomer(d: CustomerInput, actorId: number) {
       contactPhone: d.contactPhone ?? null,
       address: d.address ?? null,
       notes: d.notes ?? null,
-      logo: d.logo,
+      logo,
       managerId: d.managerId ?? actorId,
     })
     .returning(listedColumns);
@@ -136,11 +134,11 @@ export async function createCustomer(d: CustomerInput, actorId: number) {
 }
 
 export async function updateCustomer(id: number, d: Partial<CustomerInput>) {
-  if (d.logo !== undefined) checkLogo(d.logo);
+  const logo = d.logo !== undefined ? prepareLogo(d.logo) : undefined;
   const name = d.name !== undefined ? await freeName("customers", d.name, id) : undefined;
   const [updated] = await db
     .update(customers)
-    .set({ ...d, ...(name !== undefined && { name }), updatedAt: new Date() })
+    .set({ ...d, ...(logo !== undefined && { logo }), ...(name !== undefined && { name }), updatedAt: new Date() })
     .where(eq(customers.id, id))
     .returning({ ...listedColumns, hasLogo: sql<boolean>`${customers.logo} is not null` });
   if (!updated) throw notFound();

@@ -120,9 +120,10 @@ editor has neither; Pipeline and Customers use the comments thread.
 separators (`15.000.000`), digits only, no spinner, wheel-safe.
 
 `LogoUpload.tsx`: the customer logo box in the customer window (click or drop a picture; preview of the new
-or saved logo). `logoFromFile()` opens any picture the browser can read (PNG, JPEG, WebP, SVG, GIF), shrinks
-it to at most 800 × 320 px and returns a PNG data URL (JPEG on white if the PNG exceeds `MAX_LOGO_CHARS`), so
-the PDF renderer can always print it.
+or saved logo in a fixed `220 × 88 px` frame). `logoFromFile()` opens any picture the browser can read (PNG,
+JPEG, WebP, SVG, GIF), auto-trims empty outer margins, and centers it onto a fixed **600 × 240 px** PNG data
+URL (JPEG on white if the PNG exceeds `MAX_LOGO_CHARS`), so every customer logo renders at a consistent visual
+scale in the Customers table and in generated reports.
 
 ### Service Number window (`components/services/ServiceWindow.tsx`)
 The register / edit form of a Service Number in a `RecordModal`, with its own save logic

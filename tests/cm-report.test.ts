@@ -4,8 +4,10 @@ import test from "node:test";
 import { inflateSync } from "node:zlib";
 import { CM_FIXED_FIELDS, cmChecklist, cmReportProblems, cmResolutionSummary, hasPlaceholder, isUnfilled } from "../src/shared/cmReport";
 import { parseRich, richToPlain } from "../src/shared/richText";
+import { LOGO_HEIGHT, LOGO_WIDTH } from "../src/shared/constants";
 import { renderCmReportPdf, reportDate } from "../src/server/pdf/cmReportPdf";
-import { decodeImage } from "../src/server/pdf/images";
+import { decodeImage, parseDataUrl } from "../src/server/pdf/images";
+import { encodePngRgba, normalizeLogoDataUrl } from "../src/server/pdf/logoNormalize";
 import { encodeWinAnsi, textWidth } from "../src/server/pdf/fonts";
 import { wrap } from "../src/server/pdf/layout";
 import { makePng, sampleReport } from "./fixtures/cmReportSample";
@@ -176,4 +178,39 @@ test("fixed template text is locked; the checklist lists only what has to be fil
   // Every missing item is also a problem that stops Confirm
   const problems = cmReportProblems(data);
   assert.ok(problems.some((p) => p.target.kind === "field" && p.target.key === "components"));
+});
+
+test("logo normalizer trims whitespace margins and centers onto fixed 600 × 240 PNG", () => {
+  // Build a 100 × 100 white PNG with a small 20 × 10 red rectangle in the center.
+  const sw = 100;
+  const sh = 100;
+  const rgba = new Uint8Array(sw * sh * 4);
+  for (let i = 0; i < sw * sh; i++) {
+    rgba[i * 4] = 255;
+    rgba[i * 4 + 1] = 255;
+    rgba[i * 4 + 2] = 255;
+    rgba[i * 4 + 3] = 255;
+  }
+  for (let y = 45; y < 55; y++) {
+    for (let x = 40; x < 60; x++) {
+      const i = (y * sw + x) * 4;
+      rgba[i] = 200;
+      rgba[i + 1] = 20;
+      rgba[i + 2] = 20;
+      rgba[i + 3] = 255;
+    }
+  }
+  const inputUrl = `data:image/png;base64,${encodePngRgba(sw, sh, rgba).toString("base64")}`;
+  const outUrl = normalizeLogoDataUrl(inputUrl);
+  const parsed = parseDataUrl(outUrl);
+  assert.ok(parsed);
+  const img = decodeImage(parsed.bytes);
+  assert.equal(img.kind, "raw");
+  assert.equal(img.width, LOGO_WIDTH);
+  assert.equal(img.height, LOGO_HEIGHT);
+  // Center pixel should be red (trimmed & scaled up to fill the inner frame).
+  const mid = Math.floor(LOGO_HEIGHT / 2) * LOGO_WIDTH + Math.floor(LOGO_WIDTH / 2);
+  assert.ok(img.pixels[mid * 3] > 180 && img.pixels[mid * 3 + 1] < 40, "center pixel is the scaled logo artwork");
+  // Outer corner should be transparent padding.
+  assert.equal(img.alpha?.[0], 0);
 });

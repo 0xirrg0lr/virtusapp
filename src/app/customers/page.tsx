@@ -369,12 +369,14 @@ export default function CustomersPartnersPage() {
     {
       key: "hasLogo",
       header: "Logo",
-      width: 90,
+      width: 104,
       value: (r) => (r.hasLogo ? "Yes" : "No"),
       render: (r) =>
         r.hasLogo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoUrl(r)} alt="" loading="lazy" className="h-6 max-w-[72px] object-contain" />
+          <span className="inline-flex h-8 w-[80px] items-center justify-center rounded border border-[#E5E7EB] bg-white px-1 py-0.5 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logoUrl(r)} alt="" loading="lazy" className="h-full w-full object-contain" />
+          </span>
         ) : (
           <span className="text-[12px] font-medium text-[#B45309]">Missing</span>
         ),

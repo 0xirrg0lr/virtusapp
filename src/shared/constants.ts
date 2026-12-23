@@ -208,3 +208,11 @@ export const RECYCLE_BIN_DAYS = 30;
 
 /** Longest customer logo accepted, as a data URL (about 1 MB of picture). The UI shrinks logos well below this. */
 export const MAX_LOGO_CHARS = 1_400_000;
+
+/**
+ * Fixed canvas size (px) every uploaded logo is normalized into (2.5 : 1, matching the 2.0 in × 0.8 in
+ * report logo slot at 300 DPI and the uniform logo boxes in the UI).
+ */
+export const LOGO_WIDTH = 600;
+export const LOGO_HEIGHT = 240;
+export const LOGO_PADDING = 16;

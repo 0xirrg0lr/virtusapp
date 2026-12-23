@@ -18,9 +18,11 @@
 | Account manager | `manager_id`, defaults to the creator. |
 | **Logo** | `logo`: a PNG / JPEG data URL (≤ `MAX_LOGO_CHARS`, must decode with `decodeImage()`). **Required for a new customer**; when editing it can be replaced but not removed. Customers added before logos existed have none (the grid shows *Missing*). |
 
-The window's `LogoUpload` shrinks any picture the browser can open (PNG, JPEG, WebP, SVG, GIF) to at most
-800 × 320 px and stores it as PNG (JPEG on white if that is still too large). Reports take the customer
-logo from here: the CM report's customer logo slot is filled automatically (see Corrective Maintenance).
+The window's `LogoUpload` (and the server normalizer `src/server/pdf/logoNormalize.ts`) takes any picture the
+browser can open (PNG, JPEG, WebP, SVG, GIF), auto-trims outer transparent / white whitespace margins, and
+centers the artwork proportionally into a fixed **600 × 240 px** (2.5 : 1) PNG (JPEG on white if that exceeds
+`MAX_LOGO_CHARS`). The Customers list shows every logo inside a uniform fixed box (`80 × 32 px`), and reports
+such as the CM report print both customer and vendor/partner logos inside identical `2.0 in × 0.8 in` slots.
 The list leaves the logo out and returns `hasLogo`; `GET /api/customers/:id/logo` (`customers:read`) serves
 the picture.
 

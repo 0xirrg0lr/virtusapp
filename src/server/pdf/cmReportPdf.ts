@@ -75,8 +75,9 @@ class Pictures {
 }
 
 /** Fit a picture inside a box, keeping its proportions. */
-function fit(img: PdfImage, maxW: number, maxH: number): { w: number; h: number } {
-  const scale = Math.min(maxW / img.width, maxH / img.height, 1.5);
+function fit(img: PdfImage, maxW: number, maxH: number, allowUpscale = false): { w: number; h: number } {
+  const raw = Math.min(maxW / img.width, maxH / img.height);
+  const scale = allowUpscale ? raw : Math.min(raw, 1.5);
   return { w: img.width * scale, h: img.height * scale };
 }
 
@@ -180,13 +181,20 @@ class Renderer {
   }
 
   /** A picture inside a box of maxW × maxH (empty slot → blank space of the box height). */
-  private picture(url: string | undefined, maxW: number, maxH: number, align: "left" | "center" | "right", reserve: boolean): CellItem[] {
+  private picture(
+    url: string | undefined,
+    maxW: number,
+    maxH: number,
+    align: "left" | "center" | "right",
+    reserve: boolean,
+    allowUpscale = false
+  ): CellItem[] {
     const pic = this.pictures.get(url);
     if (!pic) {
       if (url) return this.plain("(gambar tidak dapat ditampilkan)", CELL, CELL_LH, maxW, C.muted, "I", align === "right" ? "right" : align);
       return reserve ? [gapItem(maxH)] : [];
     }
-    const { w, h } = fit(pic.img, maxW, maxH);
+    const { w, h } = fit(pic.img, maxW, maxH, allowUpscale);
     const height = reserve ? maxH : h;
     return [
       {
@@ -269,11 +277,12 @@ class Renderer {
     const L = this.layout;
     L.addPage();
     const top = L.y;
+    const logoW = 2 * 72;
     const logoH = 0.8 * 72;
-    const cust = this.picture(this.data.images?.logoCustomer, 2 * 72, logoH, "center", true);
-    cust.forEach((it) => it.draw(L, L.left, top, 2 * 72));
-    const vendor = this.picture(this.data.images?.logoVendor, 2.2 * 72, logoH, "right", true);
-    vendor.forEach((it) => it.draw(L, L.right - 2.2 * 72, top, 2.2 * 72));
+    const cust = this.picture(this.data.images?.logoCustomer, logoW, logoH, "center", true, true);
+    cust.forEach((it) => it.draw(L, L.left, top, logoW));
+    const vendor = this.picture(this.data.images?.logoVendor, logoW, logoH, "right", true, true);
+    vendor.forEach((it) => it.draw(L, L.right - logoW, top, logoW));
     L.y = top + logoH + 13.5;
     L.line(L.left, L.y, L.right, L.y, C.blue, 1.5);
     L.y += 1.5 + 42;
