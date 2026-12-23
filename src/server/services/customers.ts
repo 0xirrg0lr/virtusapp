@@ -7,9 +7,7 @@ import {
   partnerContacts,
   products,
   serviceNumbers,
-  solutionCategories,
   solutions,
-  users,
 } from "@/db";
 import { normalizeLogoDataUrl } from "@/server/pdf/logoNormalize";
 import { ApiError, badRequest, notFound, serialize } from "@/server/http";
@@ -87,18 +85,14 @@ async function licensesByCustomer(): Promise<Map<number, CustomerLicense[]>> {
       endDate: serviceNumbers.endDate,
       recogStatus: serviceNumbers.recogStatus,
       recogDate: serviceNumbers.recogDate,
-      picName: users.name,
       productName: products.name,
       solutionName: solutions.name,
-      solutionCategoryName: solutionCategories.name,
       licenseType: serviceNumbers.licenseType,
       licenseQty: serviceNumbers.licenseQty,
     })
     .from(serviceNumbers)
     .leftJoin(products, eq(serviceNumbers.productId, products.id))
     .leftJoin(solutions, eq(serviceNumbers.solutionId, solutions.id))
-    .leftJoin(solutionCategories, eq(serviceNumbers.solutionCategoryId, solutionCategories.id))
-    .leftJoin(users, eq(serviceNumbers.picUserId, users.id))
     .orderBy(desc(serviceNumbers.createdAt));
   const map = new Map<number, CustomerLicense[]>();
   for (const { customerId, serviceTypes, startDate, endDate, recogStatus, recogDate, licenseType, licenseQty, ...r } of rows) {

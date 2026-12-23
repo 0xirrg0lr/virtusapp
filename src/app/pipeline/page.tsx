@@ -170,18 +170,6 @@ export default function PipelinePage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!editing) return;
-    const res = await fetch(`/api/pipeline/${editing.id}`, { method: "DELETE" });
-    if (res.ok) {
-      notify("Deal removed");
-      setModalOpen(false);
-      await Promise.all([loadItems(), refreshLookups()]);
-    } else {
-      notify("Insufficient permission to delete", "error");
-    }
-  };
-
   const nextStage = (status: string) => {
     const idx = STAGES.indexOf(status as (typeof STAGES)[number]);
     return idx >= 0 && idx < STAGES.length - 1 ? STAGES[idx + 1] : null;
@@ -268,8 +256,6 @@ export default function PipelinePage() {
         subtitle={editing?.dealCode}
         entityType="pipeline"
         entityId={editing?.id}
-        canDelete={Boolean(editing && can("pipeline:delete"))}
-        onDelete={handleDelete}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <FieldLabel label="Deal / Account Title" required>

@@ -20,8 +20,6 @@ erDiagram
   business_partners |o--o{ service_numbers : "partner_id (set null)"
   products |o--o{ service_numbers : "product_id (set null)"
   solutions |o--o{ service_numbers : "solution_id (set null)"
-  solution_categories |o--o{ service_numbers : "solution_category_id (set null)"
-  users |o--o{ service_numbers : "pic_user_id (set null)"
 
   service_numbers ||--o{ maintenance_records : "cascade; max one per kind"
   maintenance_records ||--o{ corrective_maintenances : "record_id (cascade)"
@@ -112,7 +110,7 @@ categories; Service Numbers just lose the link.
 | `product_id` | FK products, cascade. Unique `(product_id, year)`. |
 | `year` | 2000–2100. |
 | `start_date`, `end_date` | Period (whole calendar year by default in the UI). |
-| `target_products_idr` | Rupiah target reached by `recognized_products_idr` + the **License** price (`license_price_idr`) of Recog services. |
+| `target_products_idr` | Rupiah target reached by `recognized_products_idr` (manual **Recognize – Product**). |
 | `recognized_products_idr` | Manual **Recognize – Product** Rupiah achievement entered on the target (nullable, default 0). |
 | `target_services_idr` | Rupiah target reached by the **Installation + Maintenance (PM + CM)** price of Recog services. |
 
@@ -131,22 +129,21 @@ categories; Service Numbers just lose the link.
 #### `service_numbers`
 | Column | Type | Notes |
 |---|---|---|
-| `service_number` | varchar(64) unique | Trimmed and upper-cased on save. |
+| `service_number` | varchar(64) unique | Auto-generated (`SRV-YYYY-NNNN`), trimmed and upper-cased; immutable once created. |
 | `pid` | varchar(64) | Project ID, free text. |
 | `title` | varchar(160) | Shown as "Service Name". |
 | `service_types` | jsonb `ServiceType[]`, nullable | Any of `Installation`, `Preventive`, `Corrective` (canonical order). "Maintenance" is never stored. Null reads as `[]`. |
-| `sla_tier` | varchar | `24x7 Platinum`, `8x5 Gold`, `Standard`. Informational. |
-| `cm_option` | varchar | `Standard`, `Managed Service`, `Unlimited`. |
+| `sla_tier` | varchar | `24x7 Platinum`, `8x5 Gold`, `Standard`. Shown in UI only when `Corrective` is checked. |
+| `cm_option` | varchar | `Standard`, `Managed Service`, `Unlimited`. Shown in UI only when `Corrective` is checked. |
 | `status` | varchar | `Active` / `Expiring Soon` / `Expired` / `Closed`. **Never typed**: `Closed` when `recog_status = 'Recog'`, otherwise computed from `end_date`. |
-| `monthly_fee_idr` (`priceIdr` in code) | bigint | **Total Price Service** = License + Installation + PM + CM (Installation / PM / CM only of ticked types). Column keeps its historical name. |
+| `monthly_fee_idr` (`priceIdr` in code) | bigint | **Total Price Service** = Installation + PM + CM (each only while its type is ticked). Column keeps its historical name. |
 | `install_price_idr`, `pm_price_idr`, `cm_price_idr` | bigint, nullable | Breakdown. Nullable so old Recycle Bin copies restore. |
 | `pm_count`, `cm_count` | int, nullable | PM amount (visits) / CM amount (tickets), 0–60. `cm_count` is 0 for `Unlimited`. |
 | `license_type` | varchar(24), nullable | `Perpetual` / `Subscription` / `Trial` / `NFR`; null = no license. |
 | `license_qty` | int, nullable (default 0) | License Qty, ≥ 1 with a type, 0 without. |
-| `license_price_idr` | bigint, nullable (default 0) | Product / License price → the product's Products target. Nullable so old Recycle Bin copies restore. |
 | `start_date`, `end_date` | timestamp | Contract period (UTC midnight). |
 | `customer_id` | FK customers, **not null, cascade** | |
-| `partner_id`, `product_id`, `solution_id`, `solution_category_id`, `pic_user_id` | FKs, set null | |
+| `partner_id`, `product_id`, `solution_id` | FKs, set null | |
 | `recog_status` | varchar | `Not Recog` (default) / `Recog`. |
 | `recog_date` | timestamp | Required when Recog; cleared when Not Recog. |
 | `notes` | text | |

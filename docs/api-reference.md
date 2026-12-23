@@ -54,14 +54,15 @@ Rupiah. Request schemas are in `src/shared/schemas.ts`; response types in `src/s
 | Method | Path | Permission | Body | Response |
 |---|---|---|---|---|
 | GET | `/api/services` | `services:read` | — | `{ items: ServiceItem[] }` (status computed live). |
-| POST | `/api/services` | `services:write` | `serviceCreateSchema` | `201 ServiceSaveResponse { item, assigned, notes }` |
-| PATCH | `/api/services/:id` | `services:write` | partial | `ServiceSaveResponse` |
+| GET | `/api/services/:id/linked` | `services:read` | — | `ServiceLinkedRecords` (`implementations[]`, `corrective { record, tickets[] }`, `preventive { record, visits[] }`). |
+| POST | `/api/services` | `services:write` | `serviceCreateSchema` | `201 ServiceSaveResponse { item, assigned, notes }` (auto-generates `SRV-YYYY-NNNN` when `serviceNumber` is omitted). |
+| PATCH | `/api/services/:id` | `services:write` | partial | `ServiceSaveResponse` (`serviceNumber` is immutable). |
 | DELETE | `/api/services/:id` | `services:delete` | — | Recycle Bin (with records, tickets, visits, reports). |
 
-`serviceCreateSchema`: `serviceNumber`, `pid?`, `title`, `serviceTypes[] (≥1 of Installation/Preventive/Corrective)`,
+`serviceCreateSchema`: `serviceNumber?`, `pid?`, `title`, `serviceTypes[] (≥1 of Installation/Preventive/Corrective)`,
 `slaTier`, `cmOption`, `installPriceIdr`, `pmPriceIdr`, `pmCount (0–60)`, `cmPriceIdr`, `cmCount (0–60)`,
-`startDate`, `endDate`, `customerId`, `partnerId?`, `productId?`, `picUserId?`, `solutionId?`,
-`solutionCategoryId?`, `recogStatus`, `recogDate?`, `notes?`. Status and total price are **not** inputs.
+`startDate`, `endDate`, `customerId`, `partnerId?`, `productId?`, `solutionId?`, `licenseType?`, `licenseQty`,
+`recogStatus`, `recogDate?`, `notes?`. Status and total price are **not** inputs.
 
 ## Corrective maintenance
 

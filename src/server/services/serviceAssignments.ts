@@ -42,7 +42,7 @@ function implementationInput(s: ServiceRow, now: Date): z.output<typeof implemen
     partnerId: s.partnerId,
     serviceNumberId: s.id,
     productId: s.productId,
-    leadUserId: s.picUserId,
+    leadUserId: null,
   };
 }
 

@@ -4,7 +4,6 @@
 // (CM Option Unlimited: the tabs used so far plus one). A tab is locked until the one before it is
 // finished (Resolved / Closed, or Completed).
 import { and, desc, eq, ne, sql, type SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import {
   businessPartners,
   correctiveMaintenances,
@@ -13,10 +12,8 @@ import {
   maintenanceRecords,
   preventiveMaintenances,
   products,
-  solutionCategories,
   solutions,
   serviceNumbers,
-  users,
 } from "@/db";
 import { badRequest, notFound, serialize } from "@/server/http";
 import {
@@ -46,8 +43,6 @@ import { presentService, type ServiceRow } from "./serviceView";
 
 export type RecordRow = typeof maintenanceRecords.$inferSelect;
 
-const servicePic = alias(users, "service_pic");
-
 const ticketDone = (t: { status: string }) => isCorrectiveDone(t.status);
 const visitDone = (v: { status: string }) => v.status === "Completed";
 
@@ -61,9 +56,6 @@ async function recordBases(where: SQL | undefined): Promise<MaintenanceRecordBas
       partnerName: businessPartners.name,
       productName: products.name,
       solutionName: solutions.name,
-      solutionCategoryName: solutionCategories.name,
-      picName: servicePic.name,
-      picAvatarColor: servicePic.avatarColor,
     })
     .from(maintenanceRecords)
     .innerJoin(serviceNumbers, eq(maintenanceRecords.serviceNumberId, serviceNumbers.id))
@@ -71,8 +63,6 @@ async function recordBases(where: SQL | undefined): Promise<MaintenanceRecordBas
     .leftJoin(businessPartners, eq(serviceNumbers.partnerId, businessPartners.id))
     .leftJoin(products, eq(serviceNumbers.productId, products.id))
     .leftJoin(solutions, eq(serviceNumbers.solutionId, solutions.id))
-    .leftJoin(solutionCategories, eq(serviceNumbers.solutionCategoryId, solutionCategories.id))
-    .leftJoin(servicePic, eq(serviceNumbers.picUserId, servicePic.id))
     .where(where)
     .orderBy(desc(maintenanceRecords.createdAt));
   return rows.map(({ record, service, ...refs }) =>

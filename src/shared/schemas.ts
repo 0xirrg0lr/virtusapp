@@ -231,7 +231,8 @@ const contractDate = z
 
 // Status is not an input: the server sets it from the End Date (Active → Expiring Soon → Expired).
 export const serviceCreateSchema = z.object({
-  serviceNumber: z.string().trim().min(3).max(64),
+  // Auto-generated (SRV-YYYY-NNNN) when omitted; immutable once created.
+  serviceNumber: z.string().trim().min(3).max(64).optional(),
   pid: z.string().trim().max(64).optional().nullable(),
   title: z.string().trim().min(2).max(160),
   // "Maintenance" is stored as Preventive and/or Corrective, so a type is always one of the three.
@@ -253,13 +254,10 @@ export const serviceCreateSchema = z.object({
   customerId: z.number().int().positive(),
   partnerId: z.number().int().positive().optional().nullable(),
   productId: z.number().int().positive().optional().nullable(),
-  picUserId: z.number().int().positive().optional().nullable(),
   solutionId: z.number().int().positive().optional().nullable(),
-  solutionCategoryId: z.number().int().positive().optional().nullable(),
-  // License of the product: Qty, type and price (the price counts toward the product's Products target).
+  // License of the product: Qty and type.
   licenseQty: z.number().int().min(0).max(LICENSE_MAX_QTY, `License Qty can be at most ${LICENSE_MAX_QTY.toLocaleString("en-US")}`).default(0),
   licenseType: z.enum(LICENSE_TYPES).optional().nullable(),
-  licensePriceIdr: z.number().int().min(0).default(0),
   // Revenue recognition, set by hand; Recog needs its date.
   recogStatus: z.enum(RECOG_STATUSES).default("Not Recog"),
   recogDate: z.string().optional().nullable(),

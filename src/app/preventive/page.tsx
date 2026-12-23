@@ -77,7 +77,7 @@ export default function PreventivePage() {
       if (view === "overdue" && (!r.current || pmScheduleInfo(r.current, now).state !== "overdue")) return false;
       if (view === "week" && (!r.current || new Date(r.current.scheduledDate).getTime() > weekAhead)) return false;
       if (!q) return true;
-      return [r.recordCode, r.service.serviceNumber, r.service.pid, r.service.title, r.service.customerName, r.current?.planCode, r.service.picName]
+      return [r.recordCode, r.service.serviceNumber, r.service.pid, r.service.title, r.service.customerName, r.current?.planCode, r.current?.assigneeName]
         .join(" ")
         .toLowerCase()
         .includes(q);
@@ -140,7 +140,7 @@ export default function PreventivePage() {
     },
     { key: "statusDate", header: "Date", width: 115, value: (r) => r.statusDate.slice(0, 10), render: (r) => formatDate(r.statusDate) },
     { key: "itemStatus", header: "Visit Status", width: 120, value: (r) => r.current?.status ?? "" },
-    { key: "engineer", header: "Engineer", width: 140, value: (r) => r.current?.assigneeName ?? r.service.picName ?? "Unassigned" },
+    { key: "engineer", header: "Engineer", width: 140, value: (r) => r.current?.assigneeName ?? "Unassigned" },
     { key: "endDate", header: "Contract End", width: 120, value: (r) => r.service.endDate, render: (r) => formatDate(r.service.endDate) },
   ];
 
@@ -176,7 +176,7 @@ export default function PreventivePage() {
                 ["Visits", `${r.done} of ${r.quota} completed`],
                 ["Status", `${r.status} · ${formatDate(r.statusDate)}`],
                 ["Next Visit", r.current ? `${r.current.planCode} · ${formatDateTime(r.current.scheduledDate)} · ${r.current.status}` : "—"],
-                ["PIC", r.service.picName],
+                ["Engineer", r.current?.assigneeName ?? "Unassigned"],
                 ["Contract", `${formatDate(r.service.startDate)} – ${formatDate(r.service.endDate)}`],
               ]}
             />

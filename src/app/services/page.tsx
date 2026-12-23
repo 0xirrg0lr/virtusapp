@@ -51,7 +51,6 @@ export default function ServicesPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [recogFilter, setRecogFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
-  const [onlyMine, setOnlyMine] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -86,17 +85,28 @@ export default function ServicesPage() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return items.filter((s) => {
-      if (onlyMine && user && s.picUserId !== user.id) return false;
       if (statusFilter !== "ALL" && statusOf(s) !== statusFilter) return false;
       if (typeFilter !== "ALL" && !s.serviceTypes.includes(typeFilter as ServiceType)) return false;
       if (recogFilter !== "ALL" && s.recogStatus !== recogFilter) return false;
       if (!q) return true;
-      return [s.serviceNumber, s.pid, s.title, s.customerName, s.partnerName, s.productName, s.solutionName, s.solutionCategoryName, s.picName, s.slaTier, s.recogStatus, serviceTypeSummary(s.serviceTypes)]
+      return [s.serviceNumber, s.pid, s.title, s.customerName, s.partnerName, s.productName, s.solutionName, s.slaTier, s.recogStatus, serviceTypeSummary(s.serviceTypes)]
         .join(" ")
         .toLowerCase()
         .includes(q);
     });
-  }, [items, onlyMine, user, statusFilter, typeFilter, recogFilter, search, statusOf]);
+  }, [items, statusFilter, typeFilter, recogFilter, search, statusOf]);
+
+  const suggestedNumber = useMemo(() => {
+    const year = new Date().getFullYear();
+    const prefix = `SRV-${year}-`;
+    let max = 1000;
+    for (const s of items) {
+      if (!s.serviceNumber.startsWith(prefix)) continue;
+      const n = Number.parseInt(s.serviceNumber.slice(prefix.length), 10);
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+    return `${prefix}${max + 1}`;
+  }, [items]);
 
   const openCreate = () => {
     setEditing(null);
@@ -110,16 +120,6 @@ export default function ServicesPage() {
 
   // Deep link from the notification bell: <page>?open=<id> opens that record.
   useOpenFromLink(items, openEdit);
-
-  const handleDelete = async () => {
-    if (!editing) return;
-    const res = await fetch(`/api/services/${editing.id}`, { method: "DELETE" });
-    if (res.ok) {
-      notify("Service number removed");
-      setModalOpen(false);
-      await Promise.all([loadItems(), refreshLookups()]);
-    }
-  };
 
   const deleteRow = async (row: ServiceRow | null) => {
     if (!row || !(await confirm({ title: "Delete service number", message: `Delete ${row.serviceNumber}? It goes to the Recycle Bin with its Preventive / Corrective records.`, tone: "danger", confirmLabel: "Delete" }))) return;
@@ -184,7 +184,7 @@ export default function ServicesPage() {
       key: "solutionName",
       header: "Solution",
       width: 190,
-      value: (r) => [r.solutionName, r.solutionCategoryName].filter(Boolean).join(" · "),
+      value: (r) => r.solutionName ?? "",
     },
     {
       key: "recogStatus",
@@ -199,9 +199,20 @@ export default function ServicesPage() {
       value: (r) => (r.recogDate ? toDateInput(r.recogDate) : ""),
       render: (r) => (r.recogDate ? formatDate(r.recogDate) : "—"),
     },
-    { key: "slaTier", header: "SLA Tier", width: 120 },
-    { key: "cmOption", header: "CM Option", width: 130 },
-    { key: "picName", header: "Assigned PIC", width: 150 },
+    {
+      key: "slaTier",
+      header: "SLA Tier",
+      width: 120,
+      value: (r) => (r.serviceTypes.includes("Corrective") ? r.slaTier : ""),
+      render: (r) => (r.serviceTypes.includes("Corrective") ? r.slaTier : "—"),
+    },
+    {
+      key: "cmOption",
+      header: "CM Option",
+      width: 130,
+      value: (r) => (r.serviceTypes.includes("Corrective") ? r.cmOption : ""),
+      render: (r) => (r.serviceTypes.includes("Corrective") ? r.cmOption : "—"),
+    },
   ];
 
   return (
@@ -223,7 +234,6 @@ export default function ServicesPage() {
             { label: "New", onClick: openCreate, hidden: !can("services:write") },
             { label: "Open", needsSelection: true, onClick: (r) => r && openEdit(r) },
             { label: "Delete", needsSelection: true, tone: "danger", hidden: !can("services:delete"), onClick: (r) => void deleteRow(r) },
-            { label: "My Items", active: onlyMine, onClick: () => setOnlyMine((m) => !m) },
           ]}
           filters={
             <>
@@ -263,14 +273,17 @@ export default function ServicesPage() {
                   ["Service Type", serviceTypeSummary(r.serviceTypes)],
                   ["Product", r.productName],
                   ["License", r.licenseType ? `${r.licenseQty.toLocaleString("id-ID")} × ${r.licenseType}` : null],
-                  ["Solution", [r.solutionName, r.solutionCategoryName].filter(Boolean).join(" · ")],
+                  ["Solution", r.solutionName],
                   ["Recog", r.recogStatus === "Recog" && r.recogDate ? `Recog · ${formatDate(r.recogDate)}` : "Not Recog"],
-                  ["SLA Tier", r.slaTier],
-                  ...(r.serviceTypes.includes("Corrective") ? ([["CM Option", r.cmOption]] as Array<[string, string]>) : []),
+                  ...(r.serviceTypes.includes("Corrective")
+                    ? ([
+                        ["SLA Tier", r.slaTier],
+                        ["CM Option", r.cmOption],
+                      ] as Array<[string, string]>)
+                    : []),
                   [
                     "Price Breakdown",
                     [
-                      r.licensePriceIdr > 0 && `License ${formatCurrency(r.licensePriceIdr)}`,
                       r.serviceTypes.includes("Installation") && `Installation ${formatCurrency(r.installPriceIdr)}`,
                       r.serviceTypes.includes("Preventive") && `PM ${formatCurrency(r.pmPriceIdr)} (${r.pmCount} visits)`,
                       r.serviceTypes.includes("Corrective") &&
@@ -292,12 +305,11 @@ export default function ServicesPage() {
       <ServiceWindow
         open={modalOpen}
         service={editing}
-        suggestedNumber={`SRV-${new Date().getFullYear()}-${1000 + items.length + 1}`}
+        suggestedNumber={suggestedNumber}
         onClose={() => setModalOpen(false)}
         onSaved={async () => {
           await Promise.all([loadItems(), refreshLookups()]);
         }}
-        onDelete={handleDelete}
       />
     </AppShell>
   );

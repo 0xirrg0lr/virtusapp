@@ -22,7 +22,6 @@ export function presentService<T extends ServiceRow>(row: T) {
     cmCount: row.cmCount ?? 0,
     licenseQty: row.licenseQty ?? 0,
     licenseType: licenseTypeOf(row.licenseType),
-    licensePriceIdr: row.licensePriceIdr ?? 0,
   };
 }
 

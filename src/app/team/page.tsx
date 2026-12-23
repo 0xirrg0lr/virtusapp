@@ -901,8 +901,6 @@ export default function TeamRbacPage() {
         title={editingUser ? editingUser.name : "Add Team Member"}
         subtitle={editingUser?.email}
         showComments={false}
-        canDelete={Boolean(editingUser && can("users:manage") && editingUser.id !== user?.id)}
-        onDelete={() => removeUser(editingUser)}
       >
         <form onSubmit={saveUser} className="space-y-4">
           <AvatarUpload
@@ -1074,10 +1072,6 @@ export default function TeamRbacPage() {
         open={teamWindow !== null}
         onClose={() => setTeamWindow(null)}
         title={teamWindow && teamWindow !== "new" ? teamWindow.name : "New Team"}
-        canDelete={Boolean(teamWindow && teamWindow !== "new" && can("users:manage"))}
-        onDelete={() => {
-          if (teamWindow && teamWindow !== "new") void removeTeam(teamWindow);
-        }}
         showComments={false}
       >
         <form onSubmit={saveTeam} className="space-y-4">

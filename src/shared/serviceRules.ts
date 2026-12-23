@@ -95,26 +95,22 @@ export function serviceTypeSummary(types: readonly string[] | null | undefined):
 }
 
 /**
- * Price Service breakdown. Installation, PM and CM only count while their type is ticked; the License
- * price (the product itself) always counts.
- *  - products = License                              → the product's Products target
+ * Price Service breakdown. Installation, PM and CM each count only while their type is ticked.
  *  - services = Installation + Maintenance (PM + CM) → the product's Services target
- *  - total    = products + services
+ *  - total    = services
  */
 export function servicePrice(p: {
   serviceTypes: readonly string[] | null | undefined;
-  licensePriceIdr?: number | null;
   installPriceIdr?: number | null;
   pmPriceIdr?: number | null;
   cmPriceIdr?: number | null;
-}): { license: number; install: number; pm: number; cm: number; maintenance: number; products: number; services: number; total: number } {
+}): { install: number; pm: number; cm: number; maintenance: number; services: number; total: number } {
   const t = normalizeServiceTypes(p.serviceTypes);
-  const license = Number(p.licensePriceIdr) || 0;
   const install = t.includes("Installation") ? Number(p.installPriceIdr) || 0 : 0;
   const pm = t.includes("Preventive") ? Number(p.pmPriceIdr) || 0 : 0;
   const cm = t.includes("Corrective") ? Number(p.cmPriceIdr) || 0 : 0;
   const services = install + pm + cm;
-  return { license, install, pm, cm, maintenance: pm + cm, products: license, services, total: license + services };
+  return { install, pm, cm, maintenance: pm + cm, services, total: services };
 }
 
 /**

@@ -16,24 +16,22 @@ drive the Dashboard and the product targets.
 
 | Field | Stored in | Rule |
 |---|---|---|
-| Service Number | `service_number` | 3–64 chars, trimmed, **upper-cased**, unique (409 if taken, also on a race via the unique index). |
+| Service Number | `service_number` | Auto-generated (`SRV-YYYY-NNNN`), grayed out / read-only in the UI, immutable after creation. |
 | PID | `pid` | Optional project ID. |
 | Customer | `customer_id` | Required. |
 | Partner | `partner_id` | Optional (from Customers & Partners). |
 | Service Name | `title` | 2–160 chars. |
 | Service Type | `service_types` | See below. At least one. |
-| SLA Tier | `sla_tier` | `24x7 Platinum` (default), `8x5 Gold`, `Standard`. Label only. |
-| CM Option | `cm_option` | `Standard` (default), `Managed Service`, `Unlimited`. |
-| Price Service | `license_price_idr`, `install_price_idr`, `pm_price_idr`, `pm_count`, `cm_price_idr`, `cm_count`, total in `monthly_fee_idr` | See *Price breakdown*. |
-| Status | `status` | **Automatic**, never an input. |
+| SLA Tier | `sla_tier` | `24x7 Platinum` (default), `8x5 Gold`, `Standard`. Shown only when **Maintenance → Corrective** is checked. |
+| CM Option | `cm_option` | `Standard` (default), `Managed Service`, `Unlimited`. Shown only when **Maintenance → Corrective** is checked. |
+| Price Service | `install_price_idr`, `pm_price_idr`, `pm_count`, `cm_price_idr`, `cm_count`, total in `monthly_fee_idr` | See *Price breakdown*. |
+| Status | `status` | **Automatic**, never an input; displayed as a pill next to Service Name in the modal header. |
 | Start / End Date | `start_date`, `end_date` | Valid dates; End ≥ Start. |
-| Solution / Category | `solution_id`, `solution_category_id` | Category must belong to the solution. Changing the solution without sending a category clears the category. |
+| Solution | `solution_id` | Optional (filtered by the selected Product when it has a parent Product). |
 | Recog / Recog Date | `recog_status`, `recog_date` | `Recog` requires a date; `Not Recog` clears it. |
-| Product | `product_id` | From Products & Solutions. Drives targets. Required once a license (type or price) is entered. |
+| Product | `product_id` | From Products & Solutions. Drives targets. Required once a License Type is selected. |
 | License Type | `license_type` | `Perpetual`, `Subscription`, `Trial`, `NFR` (Not For Resale) — `LICENSE_TYPES`; empty = no license. |
 | License Qty | `license_qty` | 1 – 1,000,000 when a License Type is chosen; 0 without one. |
-| Product / License Price | `license_price_idr` | Rupiah; counts toward the product's **Products** target. Needs the Product. |
-| Assigned PIC | `pic_user_id` | Defaults to the person creating it. Becomes engineer / lead of everything the service creates. |
 | Notes | `notes` | |
 
 ## Service Type
@@ -54,7 +52,7 @@ update with **only the newly ticked types**:
 
 | Newly ticked | Result | Code |
 |---|---|---|
-| Installation | New Implementation project `IMP-…`: title `Installation — <service name>`, phase Kickoff, progress 0 %, the 5 default milestones, lead = PIC, customer/partner/product from the service. Target go-live = Start Date if still in the future, else empty. Lead gets the "assigned to you" email. | `createImplementation` |
+| Installation | New Implementation project `IMP-…`: title `Installation — <service name>`, phase Kickoff, progress 0 %, the 5 default milestones, lead = saver (`actorId`), customer/partner/product from the service. Target go-live = Start Date if still in the future, else empty. Lead gets the "assigned to you" email. | `createImplementation` |
 | Preventive | Preventive record `PMR-…` created and its **PM amount** visits planned across the remaining contract (see [Preventive](preventive-maintenance.md#how-visits-are-planned)). Engineer gets one email listing the plan. | `ensureRecord("preventive")` + `planVisits` |
 | Corrective | Corrective record `CMR-…` created with CM-amount empty tabs. Nothing else happens until a ticket is logged. | `ensureRecord("corrective")` |
 
@@ -76,14 +74,12 @@ shows `assigned` and `notes` as a toast.
 
 | Part | Counts when | Value |
 |---|---|---|
-| License | always | `license_price_idr` (the product itself) |
 | Installation | Installation ticked | `install_price_idr` |
 | PM | Preventive ticked | `pm_price_idr` (a single price for the PM part; `pm_count` = number of visits) |
 | CM | Corrective ticked | `cm_price_idr` (single price; `cm_count` = number of tickets) |
 | Maintenance | | PM + CM |
-| **Products** | | License → the product's *Products* target |
 | **Services** | | Installation + Maintenance → the product's *Services* target |
-| **Total (Price Service)** | | Products + Services → stored in `monthly_fee_idr` |
+| **Total (Price Service)** | | Services → stored in `monthly_fee_idr` |
 
 `priceBreakdown()` in `serviceNumbers.ts`:
 - zeroes the parts of unticked types before saving;
@@ -93,13 +89,14 @@ shows `assigned` and `notes` as a toast.
 - always computes the total itself (a total sent by a client is ignored).
 
 `licenseFields()` in `serviceNumbers.ts`: nothing entered = no license (`license_qty` 0, `license_type`
-null). A License Type, Qty or price needs the **Product** ("Choose the Product the license is for"); a Qty
+null). A License Type or Qty needs the **Product** ("Choose the Product the license is for"); a Qty
 needs a type and a type needs a Qty ≥ 1. On update, omitted fields keep their saved values, and removing
 the Product from a service that has a license is refused.
 
-The form's **Product, Solution & License** box holds Product, Solution, Category, License Type, License Qty
-and the License price; the Price Service box shows Products (License), Services (Installation +
-Maintenance) and the total. Services saved before licenses existed have none (Qty 0, price 0).
+The detail form arranges core fields in a 3-column grid (`Service Number / PID / Customer / Partner` ·
+`Product / Solution / License Type / License Qty` · `Start Date / End Date / Recog / Recog Date`), followed by
+`Service Name`, `Service Type`, conditional `SLA Tier` & `CM Option` (visible only when Maintenance → Corrective
+is checked), and `Price Service`. Services saved before licenses existed have none (Qty 0).
 
 Amounts are 0–60 (`MAINTENANCE_MAX_SLOTS`).
 
@@ -154,13 +151,15 @@ Set by hand per service: **Not Recog** (default) or **Recog** + Recog Date. Used
   the records go back to BAST (if it was pressed) or OnGoing.
 
 The Service Number form is the shared `ServiceWindow` component (Service Numbers page, and opened from a
-record's General Info), shown as a full page like every record form.
+record's General Info), shown as a full page like every record form. At the bottom (`data-ignore-dirty`), it
+automatically generates separate **Implementation**, **Corrective**, and/or **Preventive** tabs for each checked
+Service Type (up to 3 tabs when all are checked), displaying linked records from `GET /api/services/:id/linked`.
 
 ## List page
 
-Grid columns include number, PID, customer, partner, name, type summary, product, License Type, License
-Qty, solution · category, PIC, price, start/end, status, Recog. Filters: Service type, Status, Recog, search, and **My Items**
-(PIC = me). Actions: New, Open, Delete (Recycle Bin), My Items.
+Grid columns include number, PID, customer, partner, name, type summary, status, price, start/end, product,
+License Type, License Qty, solution, Recog / Recog Date, and SLA Tier / CM Option (populated for Corrective
+services). Filters: Service type, Status, Recog, search. Actions: New, Open, Delete (Recycle Bin).
 
 ## Delete
 

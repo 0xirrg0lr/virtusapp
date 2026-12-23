@@ -362,8 +362,6 @@ export default function ImplementationsPage() {
         subtitle={editing ? `${editing.projectCode} · ${editing.status}` : undefined}
         entityType="implementation"
         entityId={editing?.id}
-        canDelete={Boolean(editing && can("delivery:delete"))}
-        onDelete={() => deleteProject(editing)}
         showComments={false}
       >
         {editing && canWrite && !live && (

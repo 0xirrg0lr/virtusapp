@@ -1,10 +1,30 @@
-import { and, desc, eq, gt, lte, ne, type SQL } from "drizzle-orm";
-import { businessPartners, customers, db, products, serviceNumbers, solutionCategories, solutions, users } from "@/db";
+import { and, asc, desc, eq, gt, lte, ne, type SQL } from "drizzle-orm";
+import {
+  businessPartners,
+  correctiveMaintenances,
+  customers,
+  db,
+  implementations,
+  maintenanceRecords,
+  preventiveMaintenances,
+  products,
+  serviceNumbers,
+  solutions,
+  users,
+} from "@/db";
 import { ApiError, badRequest, definedFields, notFound, serialize } from "@/server/http";
-import { isUnlimitedCm, type LicenseType, type RecogStatus, type ServiceStatus, type ServiceType } from "@/shared/constants";
+import {
+  isCorrectiveDone,
+  isUnlimitedCm,
+  type LicenseType,
+  type RecogStatus,
+  type RecordStatus,
+  type ServiceStatus,
+  type ServiceType,
+} from "@/shared/constants";
 import { serviceCreateSchema } from "@/shared/schemas";
 import { expiringHorizon, normalizeServiceTypes, servicePrice, serviceStatusOf } from "@/shared/serviceRules";
-import type { ServiceItem, ServiceSaveResponse } from "@/shared/types";
+import type { ServiceItem, ServiceLinkedRecords, ServiceSaveResponse } from "@/shared/types";
 import type { z } from "zod";
 import { parseDateOrNull } from "./common";
 import { checkAmountsAgainstRecords, syncRecordStatuses } from "./maintenanceRecords";
@@ -18,7 +38,6 @@ type CreateInput = z.output<typeof serviceCreateSchema>;
 const normalizeNumber = (n: string) => n.trim().toUpperCase();
 
 interface Breakdown {
-  licensePriceIdr: number;
   installPriceIdr: number;
   pmPriceIdr: number;
   pmCount: number;
@@ -29,12 +48,11 @@ interface Breakdown {
 /**
  * The price breakdown to store: parts of unticked types are cleared, a ticked PM / CM needs an amount
  * of at least 1 (except CM Option Unlimited, which has no CM amount), and the total Price Service =
- * License + Installation + Maintenance (PM + CM).
+ * Installation + Maintenance (PM + CM).
  */
 function priceBreakdown(types: ServiceType[], v: Breakdown, cmUnlimited: boolean): Breakdown & { priceIdr: number } {
   const has = (t: ServiceType) => types.includes(t);
   const parts: Breakdown = {
-    licensePriceIdr: v.licensePriceIdr,
     installPriceIdr: has("Installation") ? v.installPriceIdr : 0,
     pmPriceIdr: has("Preventive") ? v.pmPriceIdr : 0,
     pmCount: has("Preventive") ? v.pmCount : 0,
@@ -55,15 +73,13 @@ interface License {
 
 /**
  * The license to store. Nothing entered = no license. Otherwise it belongs to the service's Product and
- * needs its type and a Qty of at least 1; a License price alone needs the Product too (it counts toward
- * that product's Products target).
+ * needs its type and a Qty of at least 1.
  */
-function licenseFields(v: { licenseQty: number; licenseType: LicenseType | null; licensePriceIdr: number }, productId: number | null | undefined): License {
+function licenseFields(v: { licenseQty: number; licenseType: LicenseType | null }, productId: number | null | undefined): License {
   const qty = v.licenseQty || 0;
   const type = v.licenseType ?? null;
-  if (!qty && !type && !v.licensePriceIdr) return { licenseQty: 0, licenseType: null };
-  if (!productId) throw badRequest("Choose the Product the license is for");
   if (!qty && !type) return { licenseQty: 0, licenseType: null };
+  if (!productId) throw badRequest("Choose the Product the license is for");
   if (!type) throw badRequest("Choose the License Type: Perpetual, Subscription, Trial or NFR");
   if (qty < 1) throw badRequest("Enter the License Qty: at least 1");
   return { licenseQty: qty, licenseType: type };
@@ -87,18 +103,6 @@ function recognition(status: RecogStatus, date: string | Date | null | undefined
   return { recogStatus: "Recog", recogDate: when };
 }
 
-/** A category has to belong to the chosen solution. */
-async function checkSolution(solutionId: number | null | undefined, categoryId: number | null | undefined): Promise<void> {
-  if (!categoryId) return;
-  if (!solutionId) throw badRequest("Choose the solution the category belongs to");
-  const [category] = await db
-    .select({ solutionId: solutionCategories.solutionId })
-    .from(solutionCategories)
-    .where(eq(solutionCategories.id, categoryId))
-    .limit(1);
-  if (!category || category.solutionId !== solutionId) throw badRequest("That category is not part of the chosen solution");
-}
-
 /** Turns the database's unique-number violation (two saves racing each other) into the same friendly 409. */
 function duplicateNumber(err: unknown, serviceNumber: string): unknown {
   const e = err as { code?: string; cause?: { code?: string } };
@@ -118,6 +122,20 @@ async function ensureNumberFree(serviceNumber: string, exceptId?: number): Promi
   if (taken) throw new ApiError(409, `Service number ${serviceNumber} already exists`);
 }
 
+/** Auto-generates the next sequential SRV-YYYY-NNNN code (starting at 1001) without colliding with existing numbers. */
+async function nextServiceNumber(): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefix = `SRV-${year}-`;
+  const rows = await db.select({ serviceNumber: serviceNumbers.serviceNumber }).from(serviceNumbers);
+  let max = 1000;
+  for (const r of rows) {
+    if (!r.serviceNumber.startsWith(prefix)) continue;
+    const suffix = Number.parseInt(r.serviceNumber.slice(prefix.length), 10);
+    if (Number.isFinite(suffix) && suffix > max) max = suffix;
+  }
+  return `${prefix}${max + 1}`;
+}
+
 export async function listServiceNumbers(): Promise<ServiceItem[]> {
   const rows = await db
     .select({
@@ -127,32 +145,26 @@ export async function listServiceNumbers(): Promise<ServiceItem[]> {
       partnerName: businessPartners.name,
       productName: products.name,
       solutionName: solutions.name,
-      solutionCategoryName: solutionCategories.name,
-      picName: users.name,
-      picAvatarColor: users.avatarColor,
     })
     .from(serviceNumbers)
     .leftJoin(customers, eq(serviceNumbers.customerId, customers.id))
     .leftJoin(businessPartners, eq(serviceNumbers.partnerId, businessPartners.id))
     .leftJoin(products, eq(serviceNumbers.productId, products.id))
     .leftJoin(solutions, eq(serviceNumbers.solutionId, solutions.id))
-    .leftJoin(solutionCategories, eq(serviceNumbers.solutionCategoryId, solutionCategories.id))
-    .leftJoin(users, eq(serviceNumbers.picUserId, users.id))
     .orderBy(desc(serviceNumbers.createdAt));
   return rows.map(({ item, ...refs }) => serialize({ ...present(item), ...refs }));
 }
 
 export async function createServiceNumber(d: CreateInput, actorId: number): Promise<ServiceSaveResponse> {
-  const number = normalizeNumber(d.serviceNumber);
+  const number = d.serviceNumber ? normalizeNumber(d.serviceNumber) : await nextServiceNumber();
   const start = contractDate(d.startDate, "Start Date");
   const end = contractDate(d.endDate, "End Date");
   checkPeriod(start, end);
   await ensureNumberFree(number);
   const types = normalizeServiceTypes(d.serviceTypes);
   const price = priceBreakdown(types, d, isUnlimitedCm(d.cmOption));
-  const license = licenseFields({ ...d, licenseType: d.licenseType ?? null }, d.productId);
+  const license = licenseFields({ licenseQty: d.licenseQty, licenseType: d.licenseType ?? null }, d.productId);
   const recog = recognition(d.recogStatus, d.recogDate);
-  await checkSolution(d.solutionId, d.solutionCategoryId);
 
   const [created] = await db
     .insert(serviceNumbers)
@@ -173,9 +185,7 @@ export async function createServiceNumber(d: CreateInput, actorId: number): Prom
       partnerId: d.partnerId ?? null,
       productId: d.productId ?? null,
       solutionId: d.solutionId ?? null,
-      solutionCategoryId: d.solutionCategoryId ?? null,
       ...recog,
-      picUserId: d.picUserId ?? actorId,
       notes: d.notes ?? null,
     })
     .returning()
@@ -194,8 +204,6 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
   const start = d.startDate !== undefined ? contractDate(d.startDate, "Start Date") : before.startDate;
   const end = d.endDate !== undefined ? contractDate(d.endDate, "End Date") : before.endDate;
   checkPeriod(start, end);
-  const number = d.serviceNumber !== undefined ? normalizeNumber(d.serviceNumber) : undefined;
-  if (number !== undefined && number !== before.serviceNumber) await ensureNumberFree(number, id);
   const types = d.serviceTypes !== undefined ? normalizeServiceTypes(d.serviceTypes) : undefined;
   const effectiveTypes = types ?? normalizeServiceTypes(before.serviceTypes);
   const was = present(before);
@@ -203,7 +211,6 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
   const price = priceBreakdown(
     effectiveTypes,
     {
-      licensePriceIdr: d.licensePriceIdr ?? was.licensePriceIdr,
       installPriceIdr: d.installPriceIdr ?? was.installPriceIdr,
       pmPriceIdr: d.pmPriceIdr ?? was.pmPriceIdr,
       pmCount: d.pmCount ?? was.pmCount,
@@ -216,7 +223,6 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
     {
       licenseQty: d.licenseQty ?? was.licenseQty,
       licenseType: d.licenseType !== undefined ? d.licenseType : was.licenseType,
-      licensePriceIdr: price.licensePriceIdr,
     },
     d.productId !== undefined ? d.productId : before.productId
   );
@@ -225,35 +231,23 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
     d.recogStatus !== undefined || d.recogDate !== undefined
       ? recognition(d.recogStatus ?? (before.recogStatus as RecogStatus), d.recogDate !== undefined ? d.recogDate : before.recogDate)
       : null;
-  // A new solution drops the old one's category unless a category comes with it.
   const solutionId = d.solutionId !== undefined ? d.solutionId : before.solutionId;
-  const categoryId =
-    d.solutionCategoryId !== undefined ? d.solutionCategoryId : d.solutionId !== undefined && d.solutionId !== before.solutionId ? null : before.solutionCategoryId;
-  await checkSolution(solutionId, categoryId);
 
+  // Service number itself is immutable once created.
   const patch = {
     updatedAt: new Date(),
-    ...definedFields(d, ["title", "slaTier", "cmOption", "customerId", "partnerId", "productId", "picUserId", "notes"] as const),
-    ...(number !== undefined && { serviceNumber: number }),
+    ...definedFields(d, ["title", "slaTier", "cmOption", "customerId", "partnerId", "productId", "notes"] as const),
     ...(d.pid !== undefined && { pid: d.pid?.trim() || null }),
     ...(types !== undefined && { serviceTypes: types }),
     ...(recog ?? {}),
     solutionId: solutionId ?? null,
-    solutionCategoryId: categoryId ?? null,
     ...price,
     ...license,
     startDate: start,
     endDate: end,
     status: serviceStatusOf({ endDate: end, recogStatus: recog?.recogStatus ?? before.recogStatus }),
   };
-  const [updated] = await db
-    .update(serviceNumbers)
-    .set(patch)
-    .where(eq(serviceNumbers.id, id))
-    .returning()
-    .catch((err) => {
-      throw duplicateNumber(err, number ?? before.serviceNumber);
-    });
+  const [updated] = await db.update(serviceNumbers).set(patch).where(eq(serviceNumbers.id, id)).returning();
   if (!updated) throw notFound();
 
   // Recog closes the service's Corrective / Preventive records (PO/Closed); undoing it reopens them.
@@ -280,6 +274,119 @@ export async function updateServiceNumber(id: number, d: Partial<CreateInput>, a
 /** Moves the record to the Recycle Bin (restorable for RECYCLE_BIN_DAYS). */
 export async function deleteServiceNumber(id: number, actorId: number | null = null): Promise<void> {
   await moveToRecycleBin("service", id, actorId);
+}
+
+/**
+ * Returns the Implementation projects, Corrective record + tickets, and Preventive record + visits
+ * linked to a Service Number (shown in the automatic bottom tabs on the Service Number detail window).
+ */
+export async function getServiceLinkedRecords(serviceId: number): Promise<ServiceLinkedRecords> {
+  const [service] = await db.select().from(serviceNumbers).where(eq(serviceNumbers.id, serviceId)).limit(1);
+  if (!service) throw notFound("Service number not found");
+
+  const [impRows, recRows, cmRows, pmRows] = await Promise.all([
+    db
+      .select({ item: implementations, leadName: users.name })
+      .from(implementations)
+      .leftJoin(users, eq(implementations.leadUserId, users.id))
+      .where(eq(implementations.serviceNumberId, serviceId))
+      .orderBy(desc(implementations.createdAt)),
+    db.select().from(maintenanceRecords).where(eq(maintenanceRecords.serviceNumberId, serviceId)),
+    db
+      .select({ item: correctiveMaintenances, assigneeName: users.name })
+      .from(correctiveMaintenances)
+      .leftJoin(users, eq(correctiveMaintenances.assigneeId, users.id))
+      .where(eq(correctiveMaintenances.serviceNumberId, serviceId))
+      .orderBy(asc(correctiveMaintenances.sequence), desc(correctiveMaintenances.createdAt)),
+    db
+      .select({ item: preventiveMaintenances, assigneeName: users.name })
+      .from(preventiveMaintenances)
+      .leftJoin(users, eq(preventiveMaintenances.assigneeId, users.id))
+      .where(eq(preventiveMaintenances.serviceNumberId, serviceId))
+      .orderBy(asc(preventiveMaintenances.sequence), desc(preventiveMaintenances.createdAt)),
+  ]);
+
+  const cmRec = recRows.find((r) => r.kind === "corrective") ?? null;
+  const pmRec = recRows.find((r) => r.kind === "preventive") ?? null;
+
+  const spanOf = (t: { ticketsUsed?: number | null }) => Math.max(1, t.ticketsUsed ?? 1);
+  const cmTickets = cmRows.map(({ item, assigneeName }) => ({
+    id: item.id,
+    recordId: item.recordId,
+    sequence: item.sequence,
+    ticketsUsed: spanOf(item),
+    ticketCode: item.ticketCode,
+    title: item.title,
+    severity: item.severity,
+    status: item.status,
+    assigneeName,
+    reportedAt: item.reportedAt,
+    dueDate: item.dueDate,
+    resolvedAt: item.resolvedAt,
+  }));
+  const cmUnlimited = isUnlimitedCm(service.cmOption);
+  const cmUsed = cmTickets.reduce((sum, t) => sum + t.ticketsUsed, 0);
+  const cmDone = cmTickets.filter((t) => isCorrectiveDone(t.status)).reduce((sum, t) => sum + t.ticketsUsed, 0);
+  const cmLastTab = cmTickets.reduce((n, t) => Math.max(n, (t.sequence ?? 0) + t.ticketsUsed - 1), 0);
+
+  const pmVisits = pmRows.map(({ item, assigneeName }) => ({
+    id: item.id,
+    recordId: item.recordId,
+    sequence: item.sequence,
+    planCode: item.planCode,
+    title: item.title,
+    status: item.status,
+    scheduledDate: item.scheduledDate,
+    lastCompletedAt: item.lastCompletedAt,
+    assigneeName,
+  }));
+  const pmDone = pmVisits.filter((v) => v.status === "Completed").length;
+
+  return serialize({
+    implementations: impRows.map(({ item, leadName }) => ({
+      id: item.id,
+      projectCode: item.projectCode,
+      title: item.title,
+      projectType: item.projectType,
+      status: item.status,
+      progressPct: item.progressPct,
+      targetGoLive: item.targetGoLive,
+      goLiveAt: item.goLiveAt,
+      leadName,
+      milestonesDone: (item.milestones ?? []).filter((m) => m.completed).length,
+      milestonesTotal: (item.milestones ?? []).length,
+      blockers: item.blockers,
+    })),
+    corrective: {
+      record: cmRec
+        ? {
+            id: cmRec.id,
+            recordCode: cmRec.recordCode,
+            status: cmRec.status as RecordStatus,
+            statusDate: cmRec.statusDate ?? cmRec.createdAt,
+            quota: cmUnlimited ? cmLastTab + 1 : service.cmCount ?? 0,
+            unlimited: cmUnlimited,
+            used: cmUsed,
+            done: cmDone,
+          }
+        : null,
+      tickets: cmTickets,
+    },
+    preventive: {
+      record: pmRec
+        ? {
+            id: pmRec.id,
+            recordCode: pmRec.recordCode,
+            status: pmRec.status as RecordStatus,
+            statusDate: pmRec.statusDate ?? pmRec.createdAt,
+            quota: service.pmCount ?? 0,
+            used: pmVisits.length,
+            done: pmDone,
+          }
+        : null,
+      visits: pmVisits,
+    },
+  });
 }
 
 /**

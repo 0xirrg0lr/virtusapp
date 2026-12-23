@@ -176,7 +176,7 @@ export async function planVisits(record: RecordRow, service: ServiceRow, dates: 
         customerId: service.customerId,
         serviceNumberId: service.id,
         productId: service.productId,
-        assigneeId: service.picUserId ?? actorId,
+        assigneeId: actorId,
         recordId: record.id,
         sequence,
       })

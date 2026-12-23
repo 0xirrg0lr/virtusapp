@@ -121,45 +121,44 @@ export async function getDashboard(user: AuthenticatedUser) {
     .slice(0, 6);
 
   // PIC-scoped Overview tables: Super Admin sees every item; all other users see only items
-  // where they are the assigned PIC (lead/engineer, falling back to the Service Number PIC).
+  // where they are the assigned PIC (project lead / engineer on the ticket or visit).
   const isSuperAdmin = user.roleSlug === "super_admin";
   const userName = new Map(userRows.map((u) => [u.id, u.name]));
   const serviceById = new Map(srvRows.map((s) => [s.id, s]));
-  const servicePic = new Map(srvRows.map((s) => [s.id, s.picUserId]));
 
-  // Current (lowest-sequence open) visit / ticket per maintenance record.
+  // All visits / tickets per maintenance record (ordered by sequence), plus the current open one.
+  const pmByRecord = new Map<number, (typeof pmRows)[number][]>();
   const currentPmByRecord = new Map<number, (typeof pmRows)[number]>();
   for (const p of [...pmRows].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))) {
-    if (p.recordId && p.status !== "Completed" && !currentPmByRecord.has(p.recordId)) {
+    if (!p.recordId) continue;
+    pmByRecord.set(p.recordId, [...(pmByRecord.get(p.recordId) ?? []), p]);
+    if (p.status !== "Completed" && !currentPmByRecord.has(p.recordId)) {
       currentPmByRecord.set(p.recordId, p);
     }
   }
+  const cmByRecord = new Map<number, (typeof cmRows)[number][]>();
   const currentCmByRecord = new Map<number, (typeof cmRows)[number]>();
   for (const c of [...cmRows].sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))) {
-    if (c.recordId && !isCorrectiveDone(c.status) && !currentCmByRecord.has(c.recordId)) {
+    if (!c.recordId) continue;
+    cmByRecord.set(c.recordId, [...(cmByRecord.get(c.recordId) ?? []), c]);
+    if (!isCorrectiveDone(c.status) && !currentCmByRecord.has(c.recordId)) {
       currentCmByRecord.set(c.recordId, c);
     }
   }
 
   const overviewImplementations = impRows
-    .filter((i) => {
-      const picId = i.leadUserId ?? (i.serviceNumberId ? servicePic.get(i.serviceNumberId) : null);
-      return isSuperAdmin || picId === user.id;
-    })
+    .filter((i) => isSuperAdmin || i.leadUserId === user.id)
     .sort((a, b) => Number(a.status === "Go-Live") - Number(b.status === "Go-Live") || b.createdAt.getTime() - a.createdAt.getTime())
-    .map((i) => {
-      const picId = i.leadUserId ?? (i.serviceNumberId ? servicePic.get(i.serviceNumberId) : null);
-      return {
-        id: i.id,
-        code: i.projectCode,
-        project: i.title,
-        customer: (i.customerId && customerName.get(i.customerId)) || "—",
-        status: i.status,
-        detail: null as string | null,
-        picName: (picId && userName.get(picId)) || "Unassigned",
-        href: `/implementations?open=${i.id}`,
-      };
-    });
+    .map((i) => ({
+      id: i.id,
+      code: i.projectCode,
+      project: i.title,
+      customer: (i.customerId && customerName.get(i.customerId)) || "—",
+      status: i.status,
+      detail: null as string | null,
+      picName: (i.leadUserId && userName.get(i.leadUserId)) || "Unassigned",
+      href: `/implementations?open=${i.id}`,
+    }));
 
   const overviewPoc = pocRows
     .filter((p) => isSuperAdmin || p.leadUserId === user.id)
@@ -180,10 +179,11 @@ export async function getDashboard(user: AuthenticatedUser) {
     .flatMap((rec) => {
       const srv = serviceById.get(rec.serviceNumberId);
       if (!srv) return [];
+      const visits = pmByRecord.get(rec.id) ?? [];
       const cur = currentPmByRecord.get(rec.id) ?? null;
-      const assigned = srv.picUserId === user.id || cur?.assigneeId === user.id;
+      const assigned = visits.some((v) => v.assigneeId === user.id);
       if (!isSuperAdmin && !assigned) return [];
-      const picId = cur?.assigneeId ?? srv.picUserId;
+      const picId = cur?.assigneeId ?? visits[visits.length - 1]?.assigneeId ?? null;
       return [
         {
           id: rec.id,
@@ -207,10 +207,11 @@ export async function getDashboard(user: AuthenticatedUser) {
     .flatMap((rec) => {
       const srv = serviceById.get(rec.serviceNumberId);
       if (!srv) return [];
+      const tickets = cmByRecord.get(rec.id) ?? [];
       const cur = currentCmByRecord.get(rec.id) ?? null;
-      const assigned = srv.picUserId === user.id || cur?.assigneeId === user.id;
+      const assigned = tickets.some((t) => t.assigneeId === user.id);
       if (!isSuperAdmin && !assigned) return [];
-      const picId = cur?.assigneeId ?? srv.picUserId;
+      const picId = cur?.assigneeId ?? tickets[tickets.length - 1]?.assigneeId ?? null;
       return [
         {
           id: rec.id,
@@ -270,15 +271,15 @@ export async function getDashboard(user: AuthenticatedUser) {
 
   const scheduledEvents = eventRows.filter((e) => e.status === "Scheduled").length;
 
-  // Revenue recognition of the Service Numbers (set by hand on each one): Products = License price,
-  // Services = Installation + Maintenance (PM + CM), the same split as the product targets.
+  // Revenue recognition of the Service Numbers (set by hand on each one):
+  // Services = Installation + Maintenance (PM + CM).
   const year = new Date().getFullYear();
   const summarize = (rows: typeof srvRows) => {
     const prices = rows.map((s) => servicePrice(s));
     return {
       count: rows.length,
       totalIdr: prices.reduce((n, p) => n + p.total, 0),
-      productsIdr: prices.reduce((n, p) => n + p.products, 0),
+      productsIdr: 0,
       servicesIdr: prices.reduce((n, p) => n + p.services, 0),
     };
   };

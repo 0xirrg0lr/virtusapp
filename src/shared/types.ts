@@ -162,10 +162,8 @@ export interface CustomerLicense {
   endDate: string;
   recogStatus: string;
   recogDate: string | null;
-  picName: string | null;
   productName: string | null;
   solutionName: string | null;
-  solutionCategoryName: string | null;
   licenseType: LicenseType | null;
   licenseQty: number;
 }
@@ -174,7 +172,7 @@ export type PartnerItem = PartnerRecord & {
   contacts: PartnerContactRecord[];
 };
 
-type PriceFields = "installPriceIdr" | "pmPriceIdr" | "pmCount" | "cmPriceIdr" | "cmCount" | "licenseQty" | "licensePriceIdr";
+type PriceFields = "installPriceIdr" | "pmPriceIdr" | "pmCount" | "cmPriceIdr" | "cmCount" | "licenseQty";
 
 /** A service number as the API returns it: types never null, status follows the End Date, breakdown fields are numbers. */
 export type ServiceView = Omit<ServiceRecord, "serviceTypes" | "status" | "licenseType" | PriceFields> & {
@@ -189,10 +187,73 @@ export type ServiceItem = ServiceView & {
   partnerName: string | null;
   productName: string | null;
   solutionName: string | null;
-  solutionCategoryName: string | null;
-  picName: string | null;
-  picAvatarColor: string | null;
 };
+
+/** Records in Implementation, Corrective, and Preventive menus linked to a Service Number. */
+export interface ServiceLinkedRecords {
+  implementations: Array<{
+    id: number;
+    projectCode: string;
+    title: string;
+    projectType: string;
+    status: string;
+    progressPct: number;
+    targetGoLive: string | null;
+    goLiveAt: string | null;
+    leadName: string | null;
+    milestonesDone: number;
+    milestonesTotal: number;
+    blockers: string | null;
+  }>;
+  corrective: {
+    record: {
+      id: number;
+      recordCode: string;
+      status: RecordStatus;
+      statusDate: string;
+      quota: number;
+      unlimited: boolean;
+      used: number;
+      done: number;
+    } | null;
+    tickets: Array<{
+      id: number;
+      recordId: number | null;
+      sequence: number | null;
+      ticketsUsed: number;
+      ticketCode: string;
+      title: string;
+      severity: string;
+      status: string;
+      assigneeName: string | null;
+      reportedAt: string;
+      dueDate: string | null;
+      resolvedAt: string | null;
+    }>;
+  };
+  preventive: {
+    record: {
+      id: number;
+      recordCode: string;
+      status: RecordStatus;
+      statusDate: string;
+      quota: number;
+      used: number;
+      done: number;
+    } | null;
+    visits: Array<{
+      id: number;
+      recordId: number | null;
+      sequence: number | null;
+      planCode: string;
+      title: string;
+      status: string;
+      scheduledDate: string;
+      lastCompletedAt: string | null;
+      assigneeName: string | null;
+    }>;
+  };
+}
 
 /** Where a saved service number was automatically added (Installation → Implementation, Preventive → Preventive). */
 export interface ServiceAssignment {

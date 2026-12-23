@@ -211,16 +211,6 @@ export default function EventsPage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!editing) return;
-    const res = await fetch(`/api/events/${editing.id}`, { method: "DELETE" });
-    if (res.ok) {
-      notify("Event removed");
-      setModalOpen(false);
-      await Promise.all([loadData(), refreshLookups()]);
-    }
-  };
-
   const scheduledCount = events.filter((e) => e.status === "Scheduled").length;
 
   const deleteRow = async (row: EventRow | null) => {
@@ -344,8 +334,6 @@ export default function EventsPage() {
         onClose={() => setModalOpen(false)}
         title={editing ? editing.title : "Schedule Reminder & Email Alert"}
         subtitle={editing?.eventCode}
-        canDelete={Boolean(editing && can("events:delete"))}
-        onDelete={handleDelete}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <FieldLabel label="Event Title" required>

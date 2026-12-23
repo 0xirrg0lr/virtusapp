@@ -139,8 +139,7 @@ export function GeneralInfo({
           <Row label="Service Name">{s.title}</Row>
           <Row label="Customer">{s.customerName}</Row>
           <Row label="Partner">{s.partnerName}</Row>
-          <Row label="Product & Solution">{s.productName}</Row>
-          <Row label="Service PIC">{s.picName}</Row>
+          <Row label="Product & Solution">{[s.productName, s.solutionName].filter(Boolean).join(" · ")}</Row>
         </dl>
         <dl>
           <Row label="Service Type">{serviceTypeSummary(s.serviceTypes)}</Row>
@@ -150,7 +149,7 @@ export function GeneralInfo({
               <Pill tone={SERVICE_STATUS_TONE[s.status]}>{s.status}</Pill>
             </span>
           </Row>
-          <Row label="SLA Tier">{s.slaTier}</Row>
+          {corrective && <Row label="SLA Tier">{s.slaTier}</Row>}
           {corrective && <Row label="CM Option">{s.cmOption}</Row>}
           <Row label={corrective ? "CM Price" : "PM Price"}>{formatCurrency(corrective ? s.cmPriceIdr : s.pmPriceIdr)}</Row>
           <Row label={amountLabel}>

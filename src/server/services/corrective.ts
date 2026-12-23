@@ -203,8 +203,8 @@ export async function createCorrective(d: CreateInput, actorId: number) {
       partnerId: d.partnerId !== undefined ? d.partnerId : service.partnerId,
       serviceNumberId: service.id,
       productId: service.productId,
-      // Engineer: the one chosen, else the service's PIC.
-      assigneeId: d.assigneeId ?? service.picUserId ?? actorId,
+      // Engineer: the one chosen, else the person logging the ticket.
+      assigneeId: d.assigneeId ?? actorId,
       recordId: record.id,
       sequence: d.sequence,
       ticketsUsed: d.ticketsUsed,

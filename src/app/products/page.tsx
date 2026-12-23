@@ -316,7 +316,6 @@ export default function ProductsPage() {
           await reloadAll();
           setProduct(saved);
         }}
-        onDelete={(p) => void deleteProduct(p)}
         onTarget={(target, productId) => setTargetDialog({ target, productId })}
         onDeleteTarget={(t) => void deleteTarget(t)}
       />
@@ -329,7 +328,6 @@ export default function ProductsPage() {
           await reloadAll();
           setSolution(saved);
         }}
-        onDelete={(s) => void deleteSolution(s)}
       />
 
       <TargetDialog
@@ -350,7 +348,6 @@ function ProductWindow({
   targets,
   onClose,
   onSaved,
-  onDelete,
   onTarget,
   onDeleteTarget,
 }: {
@@ -358,7 +355,6 @@ function ProductWindow({
   targets: ProductTargetItem[];
   onClose: () => void;
   onSaved: (saved: ProductItem) => Promise<void>;
-  onDelete: (p: ProductItem) => void;
   onTarget: (target: ProductTargetItem | null, productId: number) => void;
   onDeleteTarget: (t: ProductTargetItem) => void;
 }) {
@@ -424,10 +420,6 @@ function ProductWindow({
       title={existing ? existing.name : "New Product"}
       subtitle={existing?.status}
       cleanKey={cleanSeq}
-      canDelete={Boolean(existing && can("products:delete"))}
-      onDelete={() => {
-        if (existing) onDelete(existing);
-      }}
     >
       {existing && (
         <div className="mb-4">
@@ -544,13 +536,11 @@ function SolutionWindow({
   products,
   onClose,
   onSaved,
-  onDelete,
 }: {
   solution: SolutionItem | "new" | null;
   products: ProductItem[];
   onClose: () => void;
   onSaved: (saved: SolutionItem) => Promise<void>;
-  onDelete: (s: SolutionItem) => void;
 }) {
   const { can } = useAuth();
   const { notify } = useToast();
@@ -644,10 +634,6 @@ function SolutionWindow({
       title={existing ? existing.name : "New Solution"}
       subtitle={existing ? [existing.productName, SOLUTION_STATUS_LABELS[existing.status as keyof typeof SOLUTION_STATUS_LABELS]].filter(Boolean).join(" · ") : undefined}
       cleanKey={cleanSeq}
-      canDelete={Boolean(existing && can("products:delete"))}
-      onDelete={() => {
-        if (existing) onDelete(existing);
-      }}
     >
       {existing && (
         <div className="mb-4">

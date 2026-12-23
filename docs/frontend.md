@@ -95,13 +95,14 @@ record pages: it fills the content area beside the sidebar and under the top bar
 `lg:left-[var(--shell-left)]`, where `AppShell` sets `--shell-left` to the sidebar width, `z-[25]`: above
 the page and the sidebar, below the top bar and its menus). The page behind it doesn't scroll while it is
 open. The header has a back link named after the sidebar entry (`ShellContext`, e.g. "← Service Numbers"),
-the title and code, Delete and Close; the body scrolls with the form's Save bar sticky at its bottom.
+the title (with optional `titleBadge`, e.g. the Service Number status pill), code subtitle, and Close (record
+deletion is kept in the list `DataGrid` toolbar with confirmation — there is no Trash icon in detail modal
+headers); the body scrolls with the form's Save bar sticky at its bottom.
 - `entityType` + `entityId` + `showComments` (default true) → comments thread below the form.
 - Tracks unsaved edits (any input inside, except `[data-ignore-dirty]`) and asks before closing; **Esc**,
   the back link, Close, and a sidebar / top-bar link to the same page (`SHELL_NAVIGATE_EVENT` from
   `AppShell`) all close it through that check. Passing `cleanKey` clears the unsaved-changes guard immediately
   after a successful save when the modal stays open (e.g. Products, Solutions, Customers, Business Partners).
-- `canDelete` / `onDelete` → delete button with confirmation.
 
 Small prompts stay small: `Dialog` (confirmations, unsaved changes, Multisort, ticket count, Update Ticket,
 Go-Live, Decide, New target, New Note, session warning). `Dialog` renders into `document.body` (portal), so
@@ -127,8 +128,14 @@ separators (`15.000.000`), digits only, no spinner, wheel-safe.
 ### Service Number window (`components/services/ServiceWindow.tsx`)
 The register / edit form of a Service Number in a `RecordModal`, with its own save logic
 (`POST /api/services` or `PATCH /api/services/:id`). Props: `open`, `service` (null = new),
-`suggestedNumber`, `onClose`, `onSaved`, `onDelete` (offered only when given). Used by the Service Numbers
-page and, opened from a record's General Info, as a full page over that record (closing it returns to the
+`suggestedNumber`, `onClose`, `onSaved`. Displays the live **Status** pill next to the Service Name in the
+header (`titleBadge`), keeps **Service Number** grayed out (read-only, auto-generated), arranges the core fields
+into a 3-column grid (`Service Number / PID / Customer / Partner` · `Product / Solution / License Type / License Qty` ·
+`Start Date / End Date / Recog / Recog Date`) above `Service Name`, `Service Type`, conditional `SLA Tier` & `CM Option`
+(shown only when `Maintenance → Corrective` is checked), and `Price Service`. At the bottom (`data-ignore-dirty`),
+automatically generates separate **Implementation**, **Corrective**, and/or **Preventive** tabs matching the
+checked Service Types, each displaying linked records from `GET /api/services/:id/linked`. Used by the Service
+Numbers page and, opened from a record's General Info, as a full page over that record (closing it returns to the
 record), so both always show the same form.
 
 ### Records & history

@@ -67,7 +67,7 @@ UI `src/components/products/targets.tsx`
 For each target, take the product's Service Numbers with `recog_status = 'Recog'` whose **Recog Date**
 (compared as `YYYY-MM-DD`) falls within `[start_date, end_date]`, and sum `servicePrice()` of each:
 
-- **Achieved Products** = `recognized_products_idr` (manual **Recognize – Product**) + Σ License price (`license_price_idr`)
+- **Achieved Products** = `recognized_products_idr` (manual **Recognize – Product**)
 - **Achieved Services** = Σ Installation + Maintenance price (PM + CM)
 
 Each target also returns `recognizedProductsIdr`, `serviceProductsIdr`, `recogServiceCount` and `userIds` (users who have that product assigned).

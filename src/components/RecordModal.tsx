@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Send, X } from "lucide-react";
 import { Dialog, TextButton } from "@/components/Dialog";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
@@ -23,12 +23,12 @@ interface CommentRow {
 interface RecordModalProps {
   open: boolean;
   title: string;
+  /** Optional status pill or badge rendered right next to the title in the header. */
+  titleBadge?: React.ReactNode;
   subtitle?: string;
   onClose: () => void;
   entityType?: "corrective" | "preventive" | "implementation" | "poc" | "pipeline" | "customer";
   entityId?: number | null;
-  canDelete?: boolean;
-  onDelete?: () => Promise<void> | void;
   /** Change this value whenever the record inside the modal is saved to clear the unsaved-changes guard. */
   cleanKey?: string | number | null;
   /** Show the simple notes thread (modules without an Activity History). */
@@ -39,12 +39,11 @@ interface RecordModalProps {
 export function RecordModal({
   open,
   title,
+  titleBadge,
   subtitle,
   onClose,
   entityType,
   entityId,
-  canDelete,
-  onDelete,
   cleanKey,
   showComments = true,
   children,
@@ -231,20 +230,13 @@ export function RecordModal({
             >
               <ArrowLeft className="w-3.5 h-3.5" /> {section ?? "Back"}
             </button>
-            <h1 className="text-[18px] font-semibold text-[#2B3036] truncate">{title}</h1>
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <h1 className="text-[18px] font-semibold text-[#2B3036] truncate">{title}</h1>
+              {titleBadge}
+            </div>
             {subtitle && <div className="font-mono text-[12px] text-[#6B7280]">{subtitle}</div>}
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {canDelete && onDelete && (
-              <button
-                type="button"
-                onClick={() => void onDelete()}
-                title="Delete record"
-                className="p-2 rounded-md text-rose-600 hover:bg-rose-50 transition-colors"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
             <button
               type="button"
               onClick={requestClose}

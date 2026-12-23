@@ -166,8 +166,8 @@ export function TargetDialog({
           <MoneyInput value={form.targetServicesIdr} onChange={(v) => setForm({ ...form, targetServicesIdr: v })} />
         </FieldLabel>
         <p className="text-[12px] text-[#6B7280]">
-          <strong>Products</strong> achievement combines <strong>Recognize – Product</strong> above plus License prices of Recog Service Numbers in the
-          period. <strong>Services</strong> achievement comes from Installation and Maintenance (PM + CM) prices of those Recog Service Numbers.
+          <strong>Products</strong> achievement comes from <strong>Recognize – Product</strong> above.{" "}
+          <strong>Services</strong> achievement comes from Installation and Maintenance (PM + CM) prices of Recog Service Numbers in the period.
         </p>
       </div>
     </Dialog>

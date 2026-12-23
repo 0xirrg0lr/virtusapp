@@ -80,14 +80,11 @@ function CustomerServiceHistory({ services }: { services: CustomerLicense[] }) {
                   <td className="px-3 py-2 text-[#4B5563] whitespace-nowrap">{s.pid || "—"}</td>
                   <td className="px-3 py-2 text-[#2B3036]">
                     <div>{s.serviceTitle}</div>
-                    {s.picName && <div className="text-[11px] text-[#6B7280]">PIC: {s.picName}</div>}
                   </td>
                   <td className="px-3 py-2 text-[#4B5563]">{serviceTypeSummary(s.serviceTypes) || "—"}</td>
                   <td className="px-3 py-2 text-[#2B3036]">
                     <div>{s.productName ?? "—"}</div>
-                    {(s.solutionName || s.solutionCategoryName) && (
-                      <div className="text-[11px] text-[#6B7280]">{[s.solutionName, s.solutionCategoryName].filter(Boolean).join(" · ")}</div>
-                    )}
+                    {s.solutionName && <div className="text-[11px] text-[#6B7280]">{s.solutionName}</div>}
                   </td>
                   <td className="px-3 py-2 text-[#4B5563] whitespace-nowrap">
                     {s.licenseType ? `${s.licenseQty.toLocaleString("id-ID")} × ${s.licenseType}` : "—"}
@@ -471,24 +468,6 @@ export default function CustomersPartnersPage() {
     await loadAll();
   };
 
-  const handleDelete = async () => {
-    if (tab === "customers" && editingCustomer) {
-      const res = await fetch(`/api/customers/${editingCustomer.id}`, { method: "DELETE" });
-      if (res.ok) {
-        notify("Customer deleted");
-        setModalOpen(false);
-        await Promise.all([loadAll(), refreshLookups()]);
-      }
-    } else if (tab === "partners" && editingPartner) {
-      const res = await fetch(`/api/partners/${editingPartner.id}`, { method: "DELETE" });
-      if (res.ok) {
-        notify("Partner deleted");
-        setModalOpen(false);
-        await Promise.all([loadAll(), refreshLookups()]);
-      }
-    }
-  };
-
   const deleteCustomer = async (row: CustomerRow | null) => {
     if (!row || !(await confirm({ title: "Delete customer", message: `Delete ${row.name}? It goes to the Recycle Bin with its service numbers and records.`, tone: "danger", confirmLabel: "Delete" }))) return;
     const res = await fetch(`/api/customers/${row.id}`, { method: "DELETE" });
@@ -650,8 +629,6 @@ export default function CustomersPartnersPage() {
         entityId={tab === "customers" ? editingCustomer?.id : undefined}
         cleanKey={cleanSeq}
         showComments={tab === "customers" && customerView === "details"}
-        canDelete={Boolean((editingCustomer || editingPartner) && can("customers:delete"))}
-        onDelete={handleDelete}
       >
         {tab === "customers" ? (
           <>

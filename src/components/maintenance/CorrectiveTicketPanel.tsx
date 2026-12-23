@@ -45,7 +45,7 @@ const ticketsText = (n: number) => `${n} ticket${n === 1 ? "" : "s"}`;
 export const reportPagePath = (recordId: number, ticketId: number) => `/corrective/${recordId}/report/${ticketId}`;
 export const reportPdfPath = (ticketId: number) => `/api/maintenance/corrective/${ticketId}/report/pdf`;
 
-function initialForm(record: CorrectiveRecordItem, item: CorrectiveItem | null) {
+function initialForm(record: CorrectiveRecordItem, item: CorrectiveItem | null, defaultUserId?: number) {
   if (item) {
     return {
       title: item.title,
@@ -62,7 +62,6 @@ function initialForm(record: CorrectiveRecordItem, item: CorrectiveItem | null) 
       assigneeId: item.assigneeId ? String(item.assigneeId) : "",
     };
   }
-  const engineer = record.service.picUserId;
   return {
     title: "",
     description: "",
@@ -75,7 +74,7 @@ function initialForm(record: CorrectiveRecordItem, item: CorrectiveItem | null) 
     resolutionDetail: "",
     dueDate: toLocalInput(defaultSlaDue("High")),
     partnerId: record.service.partnerId ? String(record.service.partnerId) : "",
-    assigneeId: engineer ? String(engineer) : "",
+    assigneeId: defaultUserId ? String(defaultUserId) : "",
   };
 }
 
@@ -104,7 +103,7 @@ export function CorrectiveTicketPanel({
   onChanged: () => Promise<void>;
   onOpenTab: (sequence: number) => void;
 }) {
-  const { lookups, can } = useAuth();
+  const { user, lookups, can } = useAuth();
   const { notify } = useToast();
   const confirm = useConfirm();
   const canWrite = can("maintenance:write");
@@ -125,7 +124,7 @@ export function CorrectiveTicketPanel({
   // Fewer tickets only while no ticket comes after this one (tabs stay in order).
   const minUpdate = isLast ? 1 : used;
 
-  const [form, setForm] = useState(() => initialForm(record, item));
+  const [form, setForm] = useState(() => initialForm(record, item, user?.id));
   const [dueTouched, setDueTouched] = useState(Boolean(item));
   const [saving, setSaving] = useState(false);
   const [action, setAction] = useState<null | "close" | "reopen">(null);

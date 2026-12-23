@@ -367,8 +367,6 @@ export default function PocPage() {
         subtitle={editing ? `${editing.pocCode} · ${editing.status} · ${editing.outcome}` : undefined}
         entityType="poc"
         entityId={editing?.id}
-        canDelete={Boolean(editing && can("delivery:delete"))}
-        onDelete={() => deletePoc(editing)}
         showComments={false}
       >
         {editing && canWrite && !decided && (

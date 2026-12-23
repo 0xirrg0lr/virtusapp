@@ -1,7 +1,6 @@
 // Products & Solutions → Targets: a product's target of the year in Rupiah, for Products and Services.
-// Products achievement = manual "Recognize - Product" entered on the target + License prices of Recog
-// Service Numbers in the period. Services achievement = Installation + Maintenance (PM + CM) prices
-// of those Recog Service Numbers.
+// Products achievement = manual "Recognize - Product" entered on the target.
+// Services achievement = Installation + Maintenance (PM + CM) prices of Recog Service Numbers in the period.
 import { and, asc, eq, inArray, isNotNull, ne, type SQL } from "drizzle-orm";
 import { db, productTargets, products, serviceNumbers, userProducts } from "@/db";
 import { ApiError, notFound, serialize } from "@/server/http";
@@ -39,13 +38,13 @@ export async function listTargets(productIds?: number[]): Promise<ProductTargetI
     const inPeriod = recognized.filter((s) => s.productId === target.productId && day(s.recogDate!) >= from && day(s.recogDate!) <= to);
     const prices = inPeriod.map((s) => servicePrice(s));
     const recognizedProductsIdr = target.recognizedProductsIdr ?? 0;
-    const serviceProductsIdr = prices.reduce((n, p) => n + p.products, 0);
+    const serviceProductsIdr = 0;
     return serialize({
       ...target,
       productName,
       recognizedProductsIdr,
       serviceProductsIdr,
-      achievedProductsIdr: recognizedProductsIdr + serviceProductsIdr,
+      achievedProductsIdr: recognizedProductsIdr,
       achievedServicesIdr: prices.reduce((n, p) => n + p.services, 0),
       recogServiceCount: inPeriod.length,
       userIds: assigned.filter((a) => a.productId === target.productId).map((a) => a.userId),
