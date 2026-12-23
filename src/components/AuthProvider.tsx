@@ -35,6 +35,8 @@ export interface SessionUser {
   jobTitle: string;
   department: string;
   avatarColor: string;
+  hasAvatar: boolean;
+  updatedAt: string;
   availability: string;
   roleId: number;
   roleName: string;

@@ -58,6 +58,7 @@ export function TargetDialog({
     startDate: `${year}-01-01`,
     endDate: `${year}-12-31`,
     targetProductsIdr: 0,
+    recognizedProductsIdr: 0,
     targetServicesIdr: 0,
   });
   const [form, setForm] = useState(() => blank(thisYear));
@@ -73,6 +74,7 @@ export function TargetDialog({
             startDate: dateOnly(target.startDate),
             endDate: dateOnly(target.endDate),
             targetProductsIdr: target.targetProductsIdr,
+            recognizedProductsIdr: target.recognizedProductsIdr,
             targetServicesIdr: target.targetServicesIdr,
           }
         : blank(thisYear)
@@ -135,7 +137,8 @@ export function TargetDialog({
             <option value="">— Choose a product —</option>
             {(lookups?.products ?? []).map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.sku})
+                {p.name}
+                {p.status !== "Active" ? ` (${p.status})` : ""}
               </option>
             ))}
           </select>
@@ -155,13 +158,16 @@ export function TargetDialog({
           <FieldLabel label="Target of the year – Products">
             <MoneyInput value={form.targetProductsIdr} onChange={(v) => setForm({ ...form, targetProductsIdr: v })} />
           </FieldLabel>
-          <FieldLabel label="Target of the year – Services">
-            <MoneyInput value={form.targetServicesIdr} onChange={(v) => setForm({ ...form, targetServicesIdr: v })} />
+          <FieldLabel label="Recognize – Product">
+            <MoneyInput value={form.recognizedProductsIdr} onChange={(v) => setForm({ ...form, recognizedProductsIdr: v })} />
           </FieldLabel>
         </div>
+        <FieldLabel label="Target of the year – Services">
+          <MoneyInput value={form.targetServicesIdr} onChange={(v) => setForm({ ...form, targetServicesIdr: v })} />
+        </FieldLabel>
         <p className="text-[12px] text-[#6B7280]">
-          Reached by this product&apos;s Service Numbers marked <strong>Recog</strong> with a Recog Date in the period: the License price counts
-          toward Products, the Installation and Maintenance (PM + CM) prices toward Services.
+          <strong>Products</strong> achievement combines <strong>Recognize – Product</strong> above plus License prices of Recog Service Numbers in the
+          period. <strong>Services</strong> achievement comes from Installation and Maintenance (PM + CM) prices of those Recog Service Numbers.
         </p>
       </div>
     </Dialog>

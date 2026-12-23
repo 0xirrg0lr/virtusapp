@@ -6,9 +6,10 @@
 // Safe to re-run: roles are upserted by slug and the admin is only created
 // when no user exists yet.
 import { eq, sql } from "drizzle-orm";
-import { db, pool, roles, users } from "./index";
+import { db, jobTitles, pool, roles, users } from "./index";
 import { hashPassword } from "../lib/auth";
 import { DEFAULT_ROLE_DEFINITIONS } from "../lib/rbac";
+import { DEFAULT_JOB_TITLES } from "../shared/constants";
 
 async function seed() {
   console.log("Bootstrapping VirtusMS database (roles + first admin)...");
@@ -33,6 +34,14 @@ async function seed() {
     roleIds.set(def.slug, inserted.id);
   }
   console.log(`Roles ready: ${[...roleIds.keys()].join(", ")}`);
+
+  for (const jt of DEFAULT_JOB_TITLES) {
+    await db
+      .insert(jobTitles)
+      .values({ name: jt.name, hierarchyTier: jt.hierarchyTier, rank: jt.rank })
+      .onConflictDoNothing();
+  }
+  console.log(`Job titles ready: ${DEFAULT_JOB_TITLES.map((j) => j.name).join(", ")}`);
 
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
   if (count > 0) {

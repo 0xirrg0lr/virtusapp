@@ -2,7 +2,7 @@
 // and centers the artwork proportionally onto a fixed LOGO_WIDTH × LOGO_HEIGHT transparent PNG
 // so every logo renders at a consistent visual size in the UI and in generated reports.
 import { deflateSync } from "node:zlib";
-import { LOGO_HEIGHT, LOGO_PADDING, LOGO_WIDTH, MAX_LOGO_CHARS } from "@/shared/constants";
+import { AVATAR_SIZE, LOGO_HEIGHT, LOGO_PADDING, LOGO_WIDTH, MAX_AVATAR_CHARS, MAX_LOGO_CHARS } from "@/shared/constants";
 import { decodeImage, parseDataUrl } from "./images";
 
 // Standard IEEE 802.3 CRC-32 table for PNG chunks.
@@ -191,4 +191,42 @@ export function normalizeLogoDataUrl(dataUrl: string): string {
   const fixed = fitRgbaToFixedCanvas(rgba, img.width, img.height);
   const encoded = `data:image/png;base64,${encodePngRgba(LOGO_WIDTH, LOGO_HEIGHT, fixed).toString("base64")}`;
   return encoded.length <= MAX_LOGO_CHARS ? encoded : dataUrl;
+}
+
+/**
+ * Validate a user profile picture data URL (PNG or JPEG). PNG pictures are center-cropped to a
+ * square `AVATAR_SIZE × AVATAR_SIZE` PNG if they are larger; JPEGs are verified and kept as-is.
+ */
+export function normalizeAvatarDataUrl(dataUrl: string): string {
+  const parsed = parseDataUrl(dataUrl);
+  if (!parsed) throw new Error("Invalid avatar data URL");
+  const img = decodeImage(parsed.bytes);
+  if (img.kind !== "raw") return dataUrl;
+  if (img.width === AVATAR_SIZE && img.height === AVATAR_SIZE && dataUrl.length <= MAX_AVATAR_CHARS) return dataUrl;
+
+  const side = Math.min(img.width, img.height);
+  const sx0 = Math.floor((img.width - side) / 2);
+  const sy0 = Math.floor((img.height - side) / 2);
+  const dst = new Uint8Array(AVATAR_SIZE * AVATAR_SIZE * 4);
+  for (let dy = 0; dy < AVATAR_SIZE; dy++) {
+    const sy = sy0 + Math.min(side - 1, Math.floor(((dy + 0.5) * side) / AVATAR_SIZE));
+    for (let dx = 0; dx < AVATAR_SIZE; dx++) {
+      const sx = sx0 + Math.min(side - 1, Math.floor(((dx + 0.5) * side) / AVATAR_SIZE));
+      const p = sy * img.width + sx;
+      const o = (dy * AVATAR_SIZE + dx) * 4;
+      if (img.gray) {
+        const v = img.pixels[p];
+        dst[o] = v;
+        dst[o + 1] = v;
+        dst[o + 2] = v;
+      } else {
+        dst[o] = img.pixels[p * 3];
+        dst[o + 1] = img.pixels[p * 3 + 1];
+        dst[o + 2] = img.pixels[p * 3 + 2];
+      }
+      dst[o + 3] = img.alpha ? img.alpha[p] : 255;
+    }
+  }
+  const encoded = `data:image/png;base64,${encodePngRgba(AVATAR_SIZE, AVATAR_SIZE, dst).toString("base64")}`;
+  return encoded.length <= MAX_AVATAR_CHARS ? encoded : dataUrl;
 }

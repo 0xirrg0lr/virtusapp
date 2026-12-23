@@ -216,3 +216,41 @@ export const MAX_LOGO_CHARS = 1_400_000;
 export const LOGO_WIDTH = 600;
 export const LOGO_HEIGHT = 240;
 export const LOGO_PADDING = 16;
+
+/** User profile picture size (square PNG / JPEG) and data URL limit. */
+export const AVATAR_SIZE = 256;
+export const MAX_AVATAR_CHARS = 500_000;
+
+/** Organizational hierarchy tiers for Job Titles and Teams (BOD → GM → AGM → Manager → Leader → Member). */
+export const JOB_TITLE_TIERS = ["BOD", "GM", "AGM", "Manager", "Leader", "Member"] as const;
+export type JobTitleTier = (typeof JOB_TITLE_TIERS)[number];
+
+export const JOB_TITLE_TIER_LABELS: Record<JobTitleTier, string> = {
+  BOD: "BOD",
+  GM: "General Manager (GM)",
+  AGM: "Associate General Manager (AGM)",
+  Manager: "Manager",
+  Leader: "Team Leader",
+  Member: "Member",
+};
+
+export const JOB_TITLE_TIER_RANK: Record<JobTitleTier, number> = {
+  BOD: 1,
+  GM: 2,
+  AGM: 3,
+  Manager: 4,
+  Leader: 5,
+  Member: 6,
+};
+
+/** Default Job Titles seeded in User Management → Job Titles. */
+export const DEFAULT_JOB_TITLES: ReadonlyArray<{ name: string; hierarchyTier: JobTitleTier; rank: number }> = [
+  { name: "BOD", hierarchyTier: "BOD", rank: 1 },
+  { name: "General Manager", hierarchyTier: "GM", rank: 2 },
+  { name: "Associate General Manager", hierarchyTier: "AGM", rank: 3 },
+  { name: "Manager", hierarchyTier: "Manager", rank: 4 },
+  { name: "Team Leader", hierarchyTier: "Leader", rank: 5 },
+  { name: "Product Manager", hierarchyTier: "Member", rank: 6 },
+  { name: "Presales / Technical Consultant", hierarchyTier: "Member", rank: 6 },
+  { name: "System Engineer", hierarchyTier: "Member", rank: 6 },
+];

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ImagePlus, RefreshCw } from "lucide-react";
+import { ImagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LOGO_HEIGHT, LOGO_PADDING, LOGO_WIDTH, MAX_LOGO_CHARS } from "@/shared/constants";
 
@@ -110,25 +110,34 @@ export async function logoFromFile(file: File): Promise<string> {
 
 /** Logo box: shows the logo (new upload or the saved one) and lets the user pick a picture. */
 export function LogoUpload({
+  label = "Customer Logo",
+  helpText = "PNG, JPEG, WebP or SVG. Automatically trimmed and sized to a fixed 600 × 240 frame for tables and reports.",
   value,
   savedUrl,
+  removed = false,
   required,
   disabled,
   onChange,
+  onRemove,
   onError,
 }: {
+  label?: string;
+  helpText?: string;
   /** A newly chosen logo (data URL), or "" while none was chosen. */
   value: string;
   /** Where the saved logo is served, when there is one. */
   savedUrl?: string | null;
+  /** True when an optional saved logo was removed in the current edit session. */
+  removed?: boolean;
   required?: boolean;
   disabled?: boolean;
   onChange: (dataUrl: string) => void;
+  onRemove?: () => void;
   onError: (message: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const shown = value || savedUrl || "";
+  const shown = value || (!removed && savedUrl) || "";
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -146,7 +155,8 @@ export function LogoUpload({
   return (
     <div className="space-y-1.5">
       <span className="text-[12px] font-medium text-[#4B5563]">
-        Customer Logo{required && <span className="text-rose-500 ml-0.5">*</span>}
+        {label}
+        {required && <span className="text-rose-500 ml-0.5">*</span>}
       </span>
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -163,11 +173,11 @@ export function LogoUpload({
             shown ? "border-[#C9D0D7]" : "border-dashed border-[#9AA5B1] hover:border-[#1668AC] hover:bg-[#F6F9FC]",
             "disabled:cursor-not-allowed"
           )}
-          aria-label={shown ? "Replace the customer logo" : "Upload the customer logo"}
+          aria-label={shown ? `Replace ${label.toLowerCase()}` : `Upload ${label.toLowerCase()}`}
         >
           {shown ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={shown} alt="Customer logo" className="h-full w-full object-contain" />
+            <img src={shown} alt={label} className="h-full w-full object-contain" />
           ) : (
             <span className="flex flex-col items-center gap-1 text-[12px] text-[#6B7280]">
               <ImagePlus className="w-5 h-5 text-[#1668AC]" />
@@ -177,16 +187,28 @@ export function LogoUpload({
         </button>
         <div className="min-w-0 flex-1 space-y-1 text-[12px] text-[#6B7280]">
           {shown && !disabled && (
-            <button
-              type="button"
-              onClick={() => input.current?.click()}
-              disabled={busy}
-              className="inline-flex items-center gap-1.5 font-medium text-[#1668AC] hover:underline"
-            >
-              <RefreshCw className="w-3.5 h-3.5" /> {busy ? "Preparing..." : "Replace logo"}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => input.current?.click()}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 font-medium text-[#1668AC] hover:underline"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> {busy ? "Preparing..." : "Replace logo"}
+              </button>
+              {onRemove && !required && (
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  disabled={busy}
+                  className="inline-flex items-center gap-1 font-medium text-[#B42318] hover:underline"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Remove
+                </button>
+              )}
+            </div>
           )}
-          <p>PNG, JPEG, WebP or SVG. Automatically trimmed and sized to a fixed 600 × 240 frame for tables and reports.</p>
+          <p>{helpText}</p>
         </div>
       </div>
       <input

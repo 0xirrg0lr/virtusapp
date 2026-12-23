@@ -6,7 +6,7 @@
 // sends them), so a drift between the API and these types fails to compile.
 import type * as db from "@/db/schema";
 import type { CmReportData } from "./cmReport";
-import type { LicenseType, MaintenanceKind, RecordStatus, ServiceStatus, ServiceType } from "./constants";
+import type { JobTitleTier, LicenseType, MaintenanceKind, RecordStatus, ServiceStatus, ServiceType } from "./constants";
 
 /** JSON wire form of a value: Date fields become ISO strings. */
 export type Wire<T> = T extends Date
@@ -112,17 +112,20 @@ export type ChecklistItem = PreventiveItem["checklist"][number];
 export type MilestoneItem = ImplementationItem["milestones"][number];
 
 export type CustomerRecord = Row<typeof db.customers>;
+export type CustomerContactRecord = Row<typeof db.customerContacts>;
 export type PartnerRecord = Row<typeof db.businessPartners>;
+export type PartnerContactRecord = Row<typeof db.partnerContacts>;
 export type ServiceRecord = Row<typeof db.serviceNumbers>;
 export type ProductRecord = Row<typeof db.products>;
 export type SolutionRecord = Row<typeof db.solutions>;
 export type ProductTargetRecord = Row<typeof db.productTargets>;
+export type JobTitleRecord = Omit<Row<typeof db.jobTitles>, "hierarchyTier"> & { hierarchyTier: JobTitleTier };
 export type TeamRecord = Row<typeof db.teams>;
 export type EventRecord = Row<typeof db.events>;
 export type AlertLogRecord = Row<typeof db.emailAlertLogs>;
 export type RoleRecord = Row<typeof db.roles>;
-/** User as exposed by the API — never includes the password hash. */
-export type UserRecord = Omit<Row<typeof db.users>, "passwordHash">;
+/** User as exposed by the API — never includes the password hash or raw avatar bytes. */
+export type UserRecord = Omit<Row<typeof db.users>, "passwordHash" | "avatar">;
 
 /** Standard list envelope used by collection endpoints. */
 export interface ListResponse<T> {
@@ -140,29 +143,36 @@ export interface ApiErrorBody {
 export type CustomerItem = Omit<CustomerRecord, "logo"> &
   Commentable & {
     hasLogo: boolean;
-    managerName: string | null;
-    managerJobTitle: string | null;
-    managerAvatarColor: string | null;
     serviceCount: number;
-    /** The products and licenses the customer has: one row per Service Number, newest first. */
+    contacts: CustomerContactRecord[];
+    /** All services the customer bought (Customer → History tab & Products & Licenses summary). */
     licenses: CustomerLicense[];
   };
 
-/** A product / solution a customer has, with its license, as recorded on one of their Service Numbers. */
+/** A service / product a customer has bought (Customer → History tab), one row per Service Number. */
 export interface CustomerLicense {
   serviceId: number;
   serviceNumber: string;
+  pid: string | null;
   serviceTitle: string;
+  serviceTypes: ServiceType[];
   serviceStatus: ServiceStatus;
+  priceIdr: number;
+  startDate: string;
+  endDate: string;
+  recogStatus: string;
+  recogDate: string | null;
+  picName: string | null;
   productName: string | null;
-  productSku: string | null;
   solutionName: string | null;
   solutionCategoryName: string | null;
   licenseType: LicenseType | null;
   licenseQty: number;
 }
 
-export type PartnerItem = PartnerRecord;
+export type PartnerItem = PartnerRecord & {
+  contacts: PartnerContactRecord[];
+};
 
 type PriceFields = "installPriceIdr" | "pmPriceIdr" | "pmCount" | "cmPriceIdr" | "cmCount" | "licenseQty" | "licensePriceIdr";
 
@@ -260,7 +270,8 @@ export interface ServiceSaveResponse {
   notes: string[];
 }
 
-export type ProductItem = ProductRecord & {
+export type ProductItem = Omit<ProductRecord, "logo"> & {
+  hasLogo: boolean;
   /** Service Numbers using the product. */
   serviceCount: number;
   /** Users the product is assigned to (Team → Product Assigned). */
@@ -269,15 +280,19 @@ export type ProductItem = ProductRecord & {
 };
 
 export type SolutionItem = SolutionRecord & {
+  productName: string | null;
   categories: Array<{ id: number; name: string }>;
   serviceCount: number;
 };
 
-/** A product's target of the year and how much of it Recog Service Numbers have reached. */
-export type ProductTargetItem = ProductTargetRecord & {
+/** A product's target of the year and how much of it has been recognized. */
+export type ProductTargetItem = Omit<ProductTargetRecord, "recognizedProductsIdr"> & {
   productName: string;
-  productSku: string;
+  /** Manual Recognize - Product Rupiah entered on the target. */
+  recognizedProductsIdr: number;
   /** License prices of Recog Service Numbers of the product, recognized within the period. */
+  serviceProductsIdr: number;
+  /** Total Products achievement = recognizedProductsIdr + serviceProductsIdr. */
   achievedProductsIdr: number;
   /** Installation + Maintenance (PM + CM) prices of those Service Numbers. */
   achievedServicesIdr: number;
@@ -286,7 +301,20 @@ export type ProductTargetItem = ProductTargetRecord & {
   userIds: number[];
 };
 
-export type TeamItem = TeamRecord & { members: Array<{ id: number; name: string }> };
+export interface TeamSlotUser {
+  id: number;
+  name: string;
+  jobTitle: string;
+}
+
+export type TeamItem = TeamRecord & {
+  bod: TeamSlotUser | null;
+  gm: TeamSlotUser | null;
+  agm: TeamSlotUser | null;
+  manager: TeamSlotUser | null;
+  leader: TeamSlotUser | null;
+  members: TeamSlotUser[];
+};
 
 export type EventItem = EventRecord & { createdByName: string | null };
 export interface EventsResponse {
@@ -296,8 +324,8 @@ export interface EventsResponse {
 
 export type TeamMember = Pick<
   UserRecord,
-  "id" | "name" | "email" | "jobTitle" | "department" | "phone" | "avatarColor" | "availability" | "isActive" | "roleId" | "teamId" | "lastLoginAt" | "createdAt"
-> & { roleName: string; roleSlug: string; teamName: string | null; productIds: number[] };
+  "id" | "name" | "email" | "jobTitle" | "department" | "phone" | "avatarColor" | "availability" | "isActive" | "roleId" | "teamId" | "lastLoginAt" | "createdAt" | "updatedAt"
+> & { hasAvatar: boolean; roleName: string; roleSlug: string; teamName: string | null; productIds: number[] };
 
 export type RoleItem = RoleRecord & { memberCount: number };
 export interface PermissionDefinition {
@@ -328,11 +356,12 @@ export interface CommentItem {
 export interface LookupsData {
   customers: Array<{ id: number; name: string; code: string }>;
   partners: Array<{ id: number; name: string; code: string }>;
-  products: Array<{ id: number; name: string; sku: string; status: string }>;
-  solutions: Array<{ id: number; name: string; status: string; categories: Array<{ id: number; name: string }> }>;
+  products: Array<{ id: number; name: string; status: string; hasLogo: boolean }>;
+  solutions: Array<{ id: number; productId: number | null; name: string; status: string; categories: Array<{ id: number; name: string }> }>;
+  jobTitles: Array<{ id: number; name: string; hierarchyTier: JobTitleTier; rank: number }>;
   teams: Array<{ id: number; name: string }>;
   services: Array<{ id: number; serviceNumber: string; title: string; customerId: number; serviceTypes: ServiceType[] }>;
-  users: Array<{ id: number; name: string; email: string; jobTitle: string; avatarColor: string; availability: string; isActive: boolean; teamId: number | null }>;
+  users: Array<{ id: number; name: string; email: string; jobTitle: string; avatarColor: string; hasAvatar: boolean; updatedAt: string; availability: string; isActive: boolean; teamId: number | null }>;
   roles: Array<{ id: number; name: string; slug: string }>;
   badges: { corrective: number; preventive: number; pipeline: number; events: number };
 }

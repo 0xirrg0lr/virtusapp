@@ -145,23 +145,21 @@ score, review date, lead; **Mail** new lead; new review date re-arms alerts),
 `listPipeline`, `createDeal`, `updateDeal` (Deal Closed → 100 %), `deleteDeal`. No activity or email.
 
 ### `customers.ts`
-`listCustomers` (+ service and comment counts and `hasLogo`; the logo itself is left out), `createCustomer`
-(logo required), `updateCustomer`, `customerLogo(id)` (the data URL, for `GET /api/customers/:id/logo`),
-`deleteCustomer`, `listPartners`, `createPartner`, `updatePartner`, `deletePartner`. `checkLogo()` makes sure
-a logo decodes as PNG / JPEG (`decodeImage`).
+`listCustomers` (+ service count, contacts, `hasLogo`, full service history `licenses`), `getCustomer`, `createCustomer`
+(logo required), `updateCustomer`, `customerLogo(id)`, `deleteCustomer`, `addCustomerContact` / `updateCustomerContact` /
+`deleteCustomerContact` (syncs primary contact back to `customers`), `listPartners` (+ `contacts`), `getPartner`, `createPartner`,
+`updatePartner`, `deletePartner`, `addPartnerContact` / `updatePartnerContact` / `deletePartnerContact`.
 
-### `products.ts`, `solutions.ts`, `productTargets.ts`, `teams.ts`
-- `listProducts` (+ serviceCount, targetCount, assignedUsers), `createProduct`, `updateProduct`, `deleteProduct`.
-- `listSolutions` (+ categories, serviceCount), `getSolution`, `createSolution`, `updateSolution`,
+### `products.ts`, `solutions.ts`, `productTargets.ts`, `teams.ts`, `jobTitles.ts`
+- `listProducts` (+ `hasLogo`, `serviceCount`, `targetCount`, `assignedUsers`), `createProduct`, `updateProduct`, `productLogo`, `deleteProduct`.
+- `listSolutions` (+ `productName`, `categories`, `serviceCount`), `getSolution`, `createSolution`, `updateSolution`,
   `deleteSolution`, `addCategory`, `renameCategory`, `deleteCategory`.
-- `listTargets(productIds?)` (with achievement and `userIds`), `createTarget`, `updateTarget`, `deleteTarget`,
-  `productsOfUser(userId)`.
-- `listTeams` (+ members), `createTeam`, `updateTeam`, `deleteTeam`.
+- `listTargets(productIds?)` (`recognizedProductsIdr` + `serviceProductsIdr` = `achievedProductsIdr`, plus `userIds`), `createTarget`, `updateTarget`, `deleteTarget`, `productsOfUser(userId)`.
+- `listTeams` (+ hierarchy slots `bod`, `gm`, `agm`, `manager`, `leader` and `members`), `createTeam`, `updateTeam` (syncs `users.team_id` when `memberIds` provided), `deleteTeam`.
+- `ensureDefaultJobTitles`, `listJobTitles`, `createJobTitle`, `updateJobTitle` (renames sync users' `job_title` and `department`), `deleteJobTitle`.
 
 ### `users.ts`, `roles.ts`
-- `listTeam`, `createUser`, `updateUser`, `deleteUser` (self / last Super Admin guards), `updateOwnName`,
-  `changeOwnPassword` (signs out other sessions). Internal `setProducts` (replace Product Assigned),
-  `ensureTeam`.
+- `listTeam` (+ `hasAvatar`), `createUser` (syncs `department = jobTitle`), `updateUser`, `userAvatar`, `deleteUser` (self / last Super Admin guards), `updateOwnProfile` (name + avatar), `changeOwnPassword` (signs out other sessions).
 - `listRoles`, `createRole`, `updateRole` (`SUPER_ADMIN_FLOOR`), `deleteRole`.
 
 ### `settings.ts`

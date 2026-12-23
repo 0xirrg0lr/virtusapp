@@ -323,7 +323,7 @@ test("All modules CRUD, Comments, Event Reminder Alerting & Reporting CSV flow",
   assert.equal(logoRes.res.headers.get("content-type"), "image/png");
   assert.equal((await api(`/api/customers/${customerId}/logo`)).status, 401);
   // Editing keeps the logo unless a new one is sent; it can't be removed
-  assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ notes: "edited" }) }, adminCookie)).status, 200);
+  assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ industry: "Telecom & Cloud" }) }, adminCookie)).status, 200);
   assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ logo: null }) }, adminCookie)).status, 400);
   assert.equal((await api(`/api/customers/${customerId}`, { method: "PATCH", body: JSON.stringify({ logo: LOGO }) }, adminCookie)).status, 200);
   assert.equal((await api(`/api/customers/${customerId}/logo`, {}, adminCookie)).status, 200);
@@ -334,8 +334,7 @@ test("All modules CRUD, Comments, Event Reminder Alerting & Reporting CSV flow",
     {
       method: "POST",
       body: JSON.stringify({
-        sku: "PRD-TEST-888",
-        name: "Managed Optical Ring",
+        name: `Managed Optical Ring ${Date.now()}`,
         description: "Test managed solution",
       }),
     },
@@ -1056,7 +1055,7 @@ test("Service numbers: price breakdown, Service Type creates the records, status
 
   const partner = await post("/api/partners", { name: `Svc Partner ${stamp}`, partnerType: "Vendor / Principal", specialization: "SD-WAN", contactName: "Pat Partner", contactEmail: "p@svc.example" });
   const customer = await post("/api/customers", { name: `Svc Customer ${stamp}`, industry: "Telecom", contactName: "Cam Customer", contactEmail: "c@svc.example", logo: LOGO });
-  const product = await post("/api/products", { sku: `SVC-${stamp}`, name: `Svc Product ${stamp}`, description: "Managed SD-WAN" });
+  const product = await post("/api/products", { name: `Svc Product ${stamp}`, description: "Managed SD-WAN" });
   const partnerId = (partner.json as { item: { id: number } }).item.id;
   const customerId = (customer.json as { item: { id: number } }).item.id;
   const productId = (product.json as { item: { id: number } }).item.id;
@@ -1388,22 +1387,25 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
   const stamp = `${Date.now()}${Math.round(Math.random() * 1e4)}`;
   const year = new Date().getUTCFullYear();
 
-  // ---- Products: SKU / License, name, description, status ----
-  const prodA = await post("/api/products", { sku: `sku-a-${stamp}`, name: `Firewall A ${stamp}`, description: "NGFW", vendorName: "ignored" });
+  // ---- Products: name, logo, description, status (SKU removed) ----
+  const prodA = await post("/api/products", { name: `Firewall A ${stamp}`, description: "NGFW", logo: LOGO, vendorName: "ignored" });
   assert.equal(prodA.status, 201, JSON.stringify(prodA.json));
-  const a = (prodA.json as { item: { id: number; sku: string; status: string } }).item;
-  assert.equal(a.sku, `SKU-A-${stamp}`, "SKU is stored in capitals");
+  const a = (prodA.json as { item: { id: number; name: string; status: string; hasLogo: boolean } }).item;
   assert.equal(a.status, "Active");
+  assert.equal(a.hasLogo, true);
+  assert.equal(Object.hasOwn(a, "sku"), false, "SKU / License is removed");
   assert.equal(Object.hasOwn(a, "vendorName"), false, "vendor / principal is gone");
-  assert.equal((await post("/api/products", { sku: `SKU-A-${stamp}`, name: "Duplicate" })).status, 409);
-  assert.equal((await post("/api/products", { sku: `SKU-X-${stamp}`, name: "Bad status", status: "Retired" })).status, 400);
-  const prodB = await post("/api/products", { sku: `SKU-B-${stamp}`, name: `Switch B ${stamp}`, status: "Not Active" });
+  assert.equal((await api(`/api/products/${a.id}/logo`, {}, adminCookie)).status, 200);
+  assert.equal((await post("/api/products", { name: `Firewall A ${stamp}` })).status, 409);
+  assert.equal((await post("/api/products", { name: `Bad status ${stamp}`, status: "Retired" })).status, 400);
+  const prodB = await post("/api/products", { name: `Switch B ${stamp}`, status: "Not Active" });
   assert.equal(prodB.status, 201);
   const b = idOf(prodB);
 
-  // ---- Solutions, then their categories ----
-  const sol = await post("/api/solutions", { name: `Security ${stamp}`, description: "Perimeter", status: "Active" });
+  // ---- Solutions (with parent Product), then their categories ----
+  const sol = await post("/api/solutions", { productId: a.id, name: `Security ${stamp}`, description: "Perimeter", status: "Active" });
   assert.equal(sol.status, 201, JSON.stringify(sol.json));
+  assert.equal((sol.json as { item: { productId: number | null; productName: string | null } }).item.productId, a.id);
   const solId = idOf(sol);
   assert.equal((await post("/api/solutions", { name: `Security ${stamp}` })).status, 409);
   assert.equal((await post("/api/solutions", { name: `Bad ${stamp}`, status: "Retired" })).status, 400);

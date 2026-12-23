@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { AvatarUpload, userAvatarUrl } from "@/components/AvatarUpload";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
 import { FieldLabel, inputClass } from "@/components/FormFields";
@@ -21,6 +22,8 @@ export default function ProfilePage() {
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [avatar, setAvatar] = useState("");
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
   const [savingName, setSavingName] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -34,26 +37,34 @@ export default function ProfilePage() {
     const { first, last } = splitName(user.name);
     setFirstName(first);
     setLastName(last);
+    setAvatar("");
+    setAvatarRemoved(false);
   }, [user]);
 
   const original = user ? splitName(user.name) : { first: "", last: "" };
-  const nameChanged = firstName.trim() !== original.first || lastName.trim() !== original.last;
+  const profileChanged =
+    firstName.trim() !== original.first || lastName.trim() !== original.last || Boolean(avatar) || avatarRemoved;
 
   const saveName = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingName(true);
     try {
+      const payload: Record<string, unknown> = { firstName, lastName };
+      if (avatar) payload.avatar = avatar;
+      else if (avatarRemoved) payload.avatar = null;
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        notify(data.error || "Could not update your name", "error");
+        notify(data.error || "Could not update your profile", "error");
         return;
       }
-      notify("Name updated");
+      notify("Profile updated");
+      setAvatar("");
+      setAvatarRemoved(false);
       await refreshAuth();
     } finally {
       setSavingName(false);
@@ -103,6 +114,24 @@ export default function ProfilePage() {
               <h2 className="text-[14px] font-semibold text-[#2B3036]">Personal information</h2>
             </header>
             <div className="p-5 space-y-4">
+              {user && (
+                <AvatarUpload
+                  name={[firstName, lastName].filter(Boolean).join(" ") || user.name}
+                  avatarColor={user.avatarColor}
+                  value={avatar}
+                  savedUrl={user.hasAvatar ? userAvatarUrl(user.id, user.updatedAt) : null}
+                  removed={avatarRemoved}
+                  onChange={(url) => {
+                    setAvatar(url);
+                    setAvatarRemoved(false);
+                  }}
+                  onRemove={() => {
+                    setAvatar("");
+                    setAvatarRemoved(true);
+                  }}
+                  onError={(msg) => notify(msg, "error")}
+                />
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <FieldLabel label="First name" required>
                   <input
@@ -133,8 +162,8 @@ export default function ProfilePage() {
                 Email, role and job title are managed by an administrator in User Management.
               </p>
               <div className="flex justify-end">
-                <button type="submit" disabled={savingName || !nameChanged || !firstName.trim()} className={primaryBtn}>
-                  {savingName ? "Saving..." : "Save name"}
+                <button type="submit" disabled={savingName || !profileChanged || !firstName.trim()} className={primaryBtn}>
+                  {savingName ? "Saving..." : "Save profile"}
                 </button>
               </div>
             </div>

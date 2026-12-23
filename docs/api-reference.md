@@ -30,7 +30,7 @@ Rupiah. Request schemas are in `src/shared/schemas.ts`; response types in `src/s
 
 | Method | Path | Permission | Body | Notes |
 |---|---|---|---|---|
-| PATCH | `/api/profile` | any | `{ firstName, lastName? }` | → `{ ok, name }` |
+| PATCH | `/api/profile` | any | `{ firstName?, lastName?, avatar? }` | → `{ ok, name, hasAvatar }` |
 | POST | `/api/profile/password` | any | `{ currentPassword, newPassword (≥ 8) }` | Signs out the user's other sessions. |
 
 ## Lookups, notifications
@@ -127,23 +127,28 @@ Ticket fields (`correctiveTicketSchema`): `title (2–180)`, `description`, `sev
 
 | Method | Path | Permission | Body |
 |---|---|---|---|
-| GET / POST | `/api/customers` | `customers:read` / `customers:write` | `customerCreateSchema`. 409 when another customer has the name (case / spaces ignored). The list's `licenses` (products & licenses from the customer's Service Numbers) is only filled with `services:read`. |
+| GET / POST | `/api/customers` | `customers:read` / `customers:write` | `customerCreateSchema`. 409 when another customer has the name (case / spaces ignored). Returns `contacts` and (with `services:read`) `licenses` (full service purchase history for the History tab). |
 | PATCH / DELETE | `/api/customers/:id` | `customers:write` / `customers:delete` | partial (`logo` can be replaced, not removed); 409 on a taken name |
 | GET | `/api/customers/:id/logo` | `customers:read` | — | The logo picture (`image/png` / `image/jpeg`); 404 when it has none. The list returns `hasLogo` instead of the logo. |
-| GET / POST | `/api/partners` | `customers:read` / `customers:write` | `partnerCreateSchema`; 409 when another partner has the name |
+| POST | `/api/customers/:id/contacts` | `customers:write` | `customerContactSchema` → `201 { item: CustomerItem }` (syncs primary contact) |
+| PATCH / DELETE | `/api/customers/:id/contacts/:contactId` | `customers:write` | partial / — → `{ item: CustomerItem }` |
+| GET / POST | `/api/partners` | `customers:read` / `customers:write` | `partnerCreateSchema`; returns `contacts`; 409 when another partner has the name |
 | PATCH / DELETE | `/api/partners/:id` | `customers:write` / `customers:delete` | partial; 409 on a taken name |
+| POST | `/api/partners/:id/contacts` | `customers:write` | `partnerContactSchema` → `201 { item: PartnerItem }` (syncs primary contact) |
+| PATCH / DELETE | `/api/partners/:id/contacts/:contactId` | `customers:write` | partial / — → `{ item: PartnerItem }` |
 
 ## Products, solutions, targets
 
 | Method | Path | Permission | Body |
 |---|---|---|---|
-| GET / POST | `/api/products` | `products:read` / `products:write` | `{ sku, name, description, status }` |
-| PATCH / DELETE | `/api/products/:id` | `products:write` / `products:delete` | partial |
-| GET / POST | `/api/solutions` | `products:read` / `products:write` | `{ name, description, status }` |
+| GET / POST | `/api/products` | `products:read` / `products:write` | `{ name, description, status, logo? }` (`name` unique, 409 on clash) |
+| PATCH / DELETE | `/api/products/:id` | `products:write` / `products:delete` | partial (`logo: null` clears it) |
+| GET | `/api/products/:id/logo` | `products:read` | — | Product logo (`image/png` / `image/jpeg`); 404 when none. |
+| GET / POST | `/api/solutions` | `products:read` / `products:write` | `{ productId?, name, description, status }` |
 | PATCH / DELETE | `/api/solutions/:id` | `products:write` / `products:delete` | partial |
 | POST | `/api/solutions/:id/categories` | `products:write` | `{ name }` → `201 { item: SolutionItem }` |
 | PATCH / DELETE | `/api/solutions/:id/categories/:categoryId` | `products:write` | `{ name }` / — → `{ item: SolutionItem }` |
-| GET / POST | `/api/product-targets` | `products:read` / `products:write` | `productTargetSchema` |
+| GET / POST | `/api/product-targets` | `products:read` / `products:write` | `productTargetSchema` (includes `recognizedProductsIdr`) |
 | PUT / DELETE | `/api/product-targets/:id` | `products:write` | full `productTargetSchema` (PUT, not PATCH) |
 
 ## Events, email, settings
@@ -159,20 +164,23 @@ Ticket fields (`correctiveTicketSchema`): `title (2–180)`, `description`, `sev
 | PUT | `/api/settings` | `settings:manage` | `{ smtp?, ops?, session? }` | |
 | POST | `/api/settings` | `events:dispatch` | `{ recipient? }` | Test email → `{ dispatch }` |
 
-## Users, roles, teams
+## Users, roles, job titles, teams
 
 | Method | Path | Permission | Body / notes |
 |---|---|---|---|
-| GET | `/api/users` | `users:read` | Members with role, team, productIds. |
-| POST | `/api/users` | `users:manage` | `userCreateSchema` (password ≥ 6, `productIds?`). 409 on email. |
-| PATCH | `/api/users/:id` | `users:manage` | `userUpdateSchema` (incl. `password?`, `productIds?` replaces the list). |
+| GET | `/api/users` | `users:read` | Members with role, team, `productIds`, `hasAvatar`. |
+| POST | `/api/users` | `users:manage` | `userCreateSchema` (password ≥ 6, `jobTitle` syncs `department`, optional `avatar`, `productIds?`). 409 on email. |
+| PATCH | `/api/users/:id` | `users:manage` | `userUpdateSchema` (incl. `password?`, `avatar?`, `productIds?` replaces the list). |
+| GET | `/api/users/:id/avatar` | any | User profile picture (`image/png` / `image/jpeg`); 404 when none. |
 | DELETE | `/api/users/:id` | `users:manage` | Not self; not the last active Super Admin. Hard delete. |
+| GET / POST | `/api/job-titles` | `users:read` / `users:manage` | `{ name, hierarchyTier }` (`BOD`\|`GM`\|`AGM`\|`Manager`\|`Leader`\|`Member`). |
+| PATCH / DELETE | `/api/job-titles/:id` | `users:manage` | Renaming syncs users' `job_title` and `department`; 409 if still in use on delete. |
 | GET | `/api/roles` | `users:read` | `{ items (with memberCount), availablePermissions }` |
 | POST | `/api/roles` | `rbac:manage` | `{ name, description, permissions[] }` |
 | PATCH / DELETE | `/api/roles/:id` | `rbac:manage` | System roles: no rename, no delete; Super Admin floor permissions kept. |
-| GET | `/api/teams` | `users:read` | Teams with members. |
-| POST | `/api/teams` | `users:manage` | `{ name, description }` |
-| PATCH / DELETE | `/api/teams/:id` | `users:manage` | Members keep living without a team. |
+| GET | `/api/teams` | `users:read` | Teams with hierarchy slots (`bod`, `gm`, `agm`, `manager`, `leader`) and `members`. |
+| POST | `/api/teams` | `users:manage` | `{ name, description, bodUserId?, gmUserId?, agmUserId?, managerUserId?, leaderUserId?, memberIds? }` |
+| PATCH / DELETE | `/api/teams/:id` | `users:manage` | Syncs `users.team_id` when `memberIds` is sent; deleting leaves members without a team. |
 
 ## Activity History, comments, Recycle Bin
 

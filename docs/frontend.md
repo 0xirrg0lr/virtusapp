@@ -55,7 +55,7 @@ unclipped. Use `rounded-md` / `rounded-lg` for new UI rather than `rounded-sm` o
 | `/products` | `app/products/page.tsx` (tabs Products, Solutions, Targets) | `/api/products`, `/api/solutions`, `/api/product-targets` | `products:read` |
 | `/events` | `app/events/page.tsx` (tabs Schedules, Outbox) | `/api/events`, `/api/events/process` | `events:read` |
 | `/reports` | `app/reports/page.tsx` | `/api/reports` | `reports:read` |
-| `/team` | `app/team/page.tsx` (Members, Teams, Roles, Scopes, Groups) | `/api/users`, `/api/roles`, `/api/teams` | `users:read` |
+| `/team` | `app/team/page.tsx` (Members, Teams, Job Titles, Roles & Scopes, Groups) | `/api/users`, `/api/roles`, `/api/teams`, `/api/job-titles` | `users:read` |
 | `/settings` | `app/settings/page.tsx` | `/api/settings` | `settings:manage` |
 | `/recycle-bin` | `app/recycle-bin/page.tsx` | `/api/recycle-bin` | any `*:delete` |
 | `/profile` | `app/profile/page.tsx` | `/api/profile`, `/api/profile/password` | any (user menu) |
@@ -119,11 +119,9 @@ editor has neither; Pipeline and Customers use the comments thread.
 `FormFields.tsx`: `FieldLabel`, `inputClass`, `FormActions`. `MoneyInput`: Rupiah text box with thousand
 separators (`15.000.000`), digits only, no spinner, wheel-safe.
 
-`LogoUpload.tsx`: the customer logo box in the customer window (click or drop a picture; preview of the new
-or saved logo in a fixed `220 × 88 px` frame). `logoFromFile()` opens any picture the browser can read (PNG,
-JPEG, WebP, SVG, GIF), auto-trims empty outer margins, and centers it onto a fixed **600 × 240 px** PNG data
-URL (JPEG on white if the PNG exceeds `MAX_LOGO_CHARS`), so every customer logo renders at a consistent visual
-scale in the Customers table and in generated reports.
+`LogoUpload.tsx`: reusable logo box used for Customer Logo (required) and Product Logo (optional, with Remove). `logoFromFile()` opens any picture the browser can read (PNG, JPEG, WebP, SVG, GIF), auto-trims empty outer margins, and centers it onto a fixed **600 × 240 px** PNG data URL (JPEG on white if the PNG exceeds `MAX_LOGO_CHARS`).
+
+`AvatarUpload.tsx`: reusable user profile picture uploader (`avatarFromFile()` center-crops to square **256 × 256 px**) and `UserAvatar` circular avatar badge (photo when present, colored initials fallback) used in `AppShell`, User Management, and Profile Settings.
 
 ### Service Number window (`components/services/ServiceWindow.tsx`)
 The register / edit form of a Service Number in a `RecordModal`, with its own save logic

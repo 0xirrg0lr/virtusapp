@@ -70,14 +70,18 @@ categories; Service Numbers just lose the link.
 #### `users`
 | Column | Type | Notes |
 |---|---|---|
-| `name`, `email` (unique, stored lower-case), `job_title`, `department` (default "Managed Services"), `phone` | | `department` is what the User Management **Groups** tab groups by. |
+| `name`, `email` (unique, stored lower-case), `job_title`, `department` (synced with `job_title`), `phone` | | `job_title` is chosen from `job_titles` and drives both `department` and the **Groups** tab. |
 | `password_hash` | text | `salt:hex(scrypt(password, salt, 64))`. Never selected by list queries. |
-| `avatar_color` | varchar(24) | Hex colour for initials avatar. |
+| `avatar_color` | varchar(24) | Hex colour for initials fallback avatar. |
+| `avatar` | text, nullable | Square 256 × 256 PNG/JPEG profile picture data URL; served via `GET /api/users/:id/avatar`. |
 | `availability` | varchar | `Online`, `On Duty`, `Away`, `Offline`. Informational. |
 | `is_active` | boolean | Inactive users cannot sign in, and existing sessions stop working. |
 | `role_id` | FK roles, **not null, no action** | |
 | `team_id` | FK teams, set null | "Team Assigned". |
 | `last_login_at` | timestamp | Set on sign-in. |
+
+#### `job_titles`
+`name` (unique), `hierarchy_tier` (`BOD`, `GM`, `AGM`, `Manager`, `Leader`, `Member`), `rank` (1–6). Pre-seeded with the 8 standard titles.
 
 #### `sessions`
 | Column | Notes |
@@ -88,7 +92,7 @@ categories; Service Numbers just lose the link.
 | `last_seen_at` | Last activity; a session idle longer than the timeout (+2 min grace) is refused. |
 
 #### `teams`
-`name` (unique), `description`. Users point at it via `users.team_id`.
+`name` (unique), `description`, plus Job Title hierarchy slot FKs (`bod_user_id`, `gm_user_id`, `agm_user_id`, `manager_user_id`, `leader_user_id` → users, set null). Team members point at it via `users.team_id`.
 
 #### `user_products` — "Product Assigned"
 `user_id` → users (cascade), `product_id` → products (cascade); unique `(user_id, product_id)`.
@@ -96,10 +100,10 @@ categories; Service Numbers just lose the link.
 ### Catalogue
 
 #### `products`
-`sku` (unique, upper-case; "SKU / License"), `name`, `description`, `status` (`Active` / `Not Active`).
+`name` (unique), `description`, `logo` (nullable fixed 600 × 240 PNG/JPEG data URL, served via `GET /api/products/:id/logo`), `status` (`Active` / `Not Active`).
 
 #### `solutions` / `solution_categories`
-`solutions`: `name` (unique), `description`, `status` (`Active`, `EOL`, `EOS`).
+`solutions`: `product_id` (FK products, set null — optional parent product), `name` (unique), `description`, `status` (`Active`, `EOL`, `EOS`).
 `solution_categories`: `solution_id` (cascade), `name`; unique `(solution_id, name)`.
 
 #### `product_targets`
@@ -108,22 +112,19 @@ categories; Service Numbers just lose the link.
 | `product_id` | FK products, cascade. Unique `(product_id, year)`. |
 | `year` | 2000–2100. |
 | `start_date`, `end_date` | Period (whole calendar year by default in the UI). |
-| `target_products_idr` | Rupiah target reached by the **License** price (`license_price_idr`) of Recog services. |
+| `target_products_idr` | Rupiah target reached by `recognized_products_idr` + the **License** price (`license_price_idr`) of Recog services. |
+| `recognized_products_idr` | Manual **Recognize – Product** Rupiah achievement entered on the target (nullable, default 0). |
 | `target_services_idr` | Rupiah target reached by the **Installation + Maintenance (PM + CM)** price of Recog services. |
 
 ### CRM
 
-#### `customers`
-`code` (`CUST-###`), `name` (unique ignoring case and extra spaces, checked by the service), `industry`, `tier` (`Enterprise`, `Mid-Market`, `SMB`), `status`
-(`Active`, `Onboarding`, `Prospect`, `Inactive`), `contact_name`, `contact_email` (**used for customer
-notification emails and the CM report**), `contact_phone`, `address`, `notes`, `manager_id` (FK users, set
-null — "account manager"), `logo` (text, PNG / JPEG data URL; required for new customers, null on older
-ones; fills the customer logo slot of reports).
+#### `customers` / `customer_contacts`
+`customers`: `code` (`CUST-###`), `name` (unique ignoring case and extra spaces, checked by the service), `industry`, `tier` (`Enterprise`, `Mid-Market`, `SMB`), `status` (`Active`, `Onboarding`, `Prospect`, `Inactive`), `contact_name`, `contact_email`, `contact_phone`, `address` (all automatically synced from the primary contact in `customer_contacts` for emails & CM reports), `logo` (text, PNG / JPEG data URL; required for new customers, fills the customer logo slot of reports).
+`customer_contacts`: `customer_id` (FK customers, cascade), `name`, `email`, `phone`, `address`, `is_primary`.
 
-#### `business_partners`
-`code` (`PTR-###`), `name` (unique among partners, same rule), `partner_type` (`Vendor / Principal`, `System Integrator`, `Reseller`,
-`Subcontractor`), `tier` (`Platinum`, `Gold`, `Silver`, `Authorized`), `specialization`, contact fields,
-`escalation_email`, `address`, `status` (`Active`, `Onboarding`, `Inactive`), `notes`.
+#### `business_partners` / `partner_contacts`
+`business_partners`: `code` (`PTR-###`), `name` (unique among partners, same rule), `partner_type` (`Vendor / Principal`, `System Integrator`, `Reseller`, `Subcontractor`), `tier` (`Platinum`, `Gold`, `Silver`, `Authorized`), `specialization`, `contact_name`, `contact_email`, `contact_phone`, `escalation_email` (synced from the primary contact in `partner_contacts`), `address`, `status` (`Active`, `Onboarding`, `Inactive`).
+`partner_contacts`: `partner_id` (FK business_partners, cascade), `name`, `email`, `escalation_email`, `phone`, `is_primary`.
 
 ### Service Numbers
 

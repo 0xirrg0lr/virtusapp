@@ -28,6 +28,8 @@ export interface AuthenticatedUser {
   department: string;
   phone: string | null;
   avatarColor: string;
+  hasAvatar: boolean;
+  updatedAt: string;
   availability: string;
   isActive: boolean;
   roleId: number;
@@ -127,6 +129,8 @@ export async function getUserFromRawToken(rawToken: string | undefined): Promise
     department: user.department,
     phone: user.phone,
     avatarColor: user.avatarColor,
+    hasAvatar: Boolean(user.avatar),
+    updatedAt: user.updatedAt.toISOString(),
     availability: user.availability,
     isActive: user.isActive,
     roleId: role.id,

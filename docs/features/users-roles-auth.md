@@ -1,6 +1,6 @@
 # Users, Roles & Sessions
 
-**Pages:** `/login`, `/team` (User Management: *Members*, *Teams*, *Roles*, *Scopes*, *Groups*),
+**Pages:** `/login`, `/team` (User Management: *Members*, *Teams*, *Job Titles*, *Roles & Scopes*, *Groups*),
 `/profile`, `/settings` → Session
 **Code:** `src/lib/auth.ts`, `src/lib/rbac.ts` (permission catalogue, default roles, `hasPermission`),
 `src/lib/sessionPolicy.ts`, `src/server/services/auth.ts`, `users.ts`, `roles.ts`;
@@ -122,28 +122,29 @@ whatever was changed in the *Scopes* matrix since.
 - Activity History uses the record's module permission (`ENTITY_PERMISSIONS` in `src/server/entities.ts`).
 - Recycle Bin uses the module's **delete** permission for list, restore and purge.
 
-### Roles management (`/team` → Roles, Scopes)
+### Roles & Scopes management (`/team` → Roles & Scopes)
+Combined into one tab (role summary strip with create/delete right above the interactive permission matrix):
 - `GET /api/roles` (`users:read`) → roles with `memberCount` + the permission catalogue.
 - `POST /api/roles` (`rbac:manage`): custom role; slug = name in snake_case + last 4 digits of a timestamp.
 - `PATCH /api/roles/:id` (`rbac:manage`): system role names can't change; **Super Admin always keeps
   `rbac:manage`, `users:manage`, `settings:manage`** (`SUPER_ADMIN_FLOOR`) so admins can't lock themselves out.
 - `DELETE /api/roles/:id`: system roles can't be deleted; a role with members returns 409.
-- *Scopes* tab = clickable permission matrix (role × permission), editable with `rbac:manage`.
+- Clickable permission matrix (role × permission), editable inline with `rbac:manage`.
 
-## User management (`/team` → Members, Groups)
+## Job Titles, Teams & User Management (`/team`)
 
-- `GET /api/users` (`users:read`) → members with role, team, `productIds`, last login (never the hash).
-- `POST /api/users` (`users:manage`): name, email (unique, lower-cased, 409), password ≥ 6, job title,
-  department, phone, avatar colour, availability, active, role, team, Product Assigned.
-- `PATCH /api/users/:id`: any of those, plus a new password (≥ 6) set by the admin.
-- `DELETE /api/users/:id`: not yourself; not the **last active Super Admin** (409). Hard delete: their
-  sessions and product assignments cascade; records they own/lead/are assigned keep living with the link blanked.
-- Deactivating (`isActive: false`) blocks sign-in and invalidates existing sessions immediately.
-- *Groups* tab groups members by `department` (with roles and active counts); it's a view, not a table.
+- **Job Titles** (`/team` → *Job Titles*, `/api/job-titles`): Master list with hierarchy tier (`BOD` → `GM` → `AGM` → `Manager` → `Leader` → `Member`), pre-seeded with `BOD`, `General Manager`, `Associate General Manager`, `Manager`, `Team Leader`, `Product Manager`, `Presales / Technical Consultant`, and `System Engineer`. Renaming a title updates users holding it.
+- **Teams** (`/team` → *Teams*, `/api/teams`): Teams assign users to Job Title hierarchy slots (`BOD → GM → AGM → Manager → Team Leader`) plus `Members` (`users.team_id`).
+- **Members** (`/team` → *Members*, `/api/users`):
+  - `GET /api/users` (`users:read`) → members with role, team, `productIds`, `hasAvatar`, last login (never the hash or raw avatar).
+  - `POST /api/users` / `PATCH /api/users/:id` (`users:manage`): name, email (unique, lower-cased, 409), password ≥ 6, **Job Title** (chosen from `job_titles`; automatically syncs `department`), optional **Profile Picture** (`avatar`, served via `GET /api/users/:id/avatar`), phone, availability, active, role, team, Product Assigned.
+  - `DELETE /api/users/:id`: not yourself; not the **last active Super Admin** (409). Hard delete.
+  - Deactivating (`isActive: false`) blocks sign-in and invalidates existing sessions immediately.
+- **Groups** (`/team` → *Groups*): Synced with **Job Title** (groups members by Job Title / Department in hierarchy order).
 
 ## Profile (`/profile`, any signed-in user)
 
-- `PATCH /api/profile` `{ firstName, lastName }` → name = "First Last" (≥ 2 chars).
+- `PATCH /api/profile` `{ firstName?, lastName?, avatar? }` → updates name and/or profile picture (`avatar: null` removes it).
 - `POST /api/profile/password` `{ currentPassword, newPassword ≥ 8 }`: current must match and differ from
   the new one; **all other sessions of the user are signed out**, the current one stays.
 

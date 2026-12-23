@@ -207,6 +207,9 @@ export function ServiceWindow({
   };
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const availableSolutions = (lookups?.solutions ?? []).filter(
+    (s) => !form.productId || !s.productId || String(s.productId) === form.productId || String(s.id) === form.solutionId
+  );
   const solutionCategories = (lookups?.solutions ?? []).find((s) => String(s.id) === form.solutionId)?.categories ?? [];
 
   return (
@@ -339,7 +342,21 @@ export function ServiceWindow({
           <div className="rounded-md border border-[#C9D0D7] px-3.5 py-3 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <FieldLabel label="Product" required={licensed}>
-                <select value={form.productId} required={licensed} onChange={(e) => set("productId", e.target.value)} className={inputClass}>
+                <select
+                  value={form.productId}
+                  required={licensed}
+                  onChange={(e) => {
+                    const productId = e.target.value;
+                    const curSol = (lookups?.solutions ?? []).find((s) => String(s.id) === form.solutionId);
+                    const keepSolution = !curSol || !productId || !curSol.productId || String(curSol.productId) === productId;
+                    setForm((f) => ({
+                      ...f,
+                      productId,
+                      ...(keepSolution ? {} : { solutionId: "", solutionCategoryId: "" }),
+                    }));
+                  }}
+                  className={inputClass}
+                >
                   <option value="">— Select —</option>
                   {(lookups?.products ?? []).map((p) => (
                     <option key={p.id} value={p.id}>
@@ -352,11 +369,20 @@ export function ServiceWindow({
               <FieldLabel label="Solution">
                 <select
                   value={form.solutionId}
-                  onChange={(e) => setForm((f) => ({ ...f, solutionId: e.target.value, solutionCategoryId: "" }))}
+                  onChange={(e) => {
+                    const solutionId = e.target.value;
+                    const chosen = (lookups?.solutions ?? []).find((s) => String(s.id) === solutionId);
+                    setForm((f) => ({
+                      ...f,
+                      solutionId,
+                      solutionCategoryId: "",
+                      ...(chosen?.productId && !f.productId ? { productId: String(chosen.productId) } : {}),
+                    }));
+                  }}
                   className={inputClass}
                 >
                   <option value="">— Select —</option>
-                  {(lookups?.solutions ?? []).map((s) => (
+                  {availableSolutions.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                       {s.status !== "Active" ? ` (${s.status})` : ""}

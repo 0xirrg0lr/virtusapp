@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   bigint,
   customType,
   index,
@@ -54,17 +55,32 @@ export const users = pgTable("users", {
   email: varchar("email", { length: 160 }).notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   jobTitle: varchar("job_title", { length: 120 }).notNull(),
-  department: varchar("department", { length: 100 }).notNull().default("Managed Services"),
+  /** Synced with jobTitle so Department & Group follow the user's Job Title. */
+  department: varchar("department", { length: 120 }).notNull().default("System Engineer"),
   phone: varchar("phone", { length: 50 }),
   avatarColor: varchar("avatar_color", { length: 24 }).notNull().default("#18181A"),
+  /** User profile picture (square PNG / JPEG data URL), served via GET /api/users/:id/avatar. */
+  avatar: text("avatar"),
   availability: varchar("availability", { length: 24 }).notNull().default("Online"),
   isActive: boolean("is_active").notNull().default(true),
   roleId: integer("role_id")
     .notNull()
     .references(() => roles.id),
   /** Team Assigned (Team page → Teams). */
-  teamId: integer("team_id").references(() => teams.id, { onDelete: "set null" }),
+  teamId: integer("team_id").references((): AnyPgColumn => teams.id, { onDelete: "set null" }),
   lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Master list of Job Titles and their hierarchy tier (BOD → GM → AGM → Manager → Leader → Member). */
+export const jobTitles = pgTable("job_titles", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 120 }).notNull().unique(),
+  /** BOD | GM | AGM | Manager | Leader | Member */
+  hierarchyTier: varchar("hierarchy_tier", { length: 32 }).notNull().default("Member"),
+  /** Sort order: 1 = BOD … 6 = Member. */
+  rank: integer("rank").notNull().default(6),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -88,17 +104,31 @@ export const customers = pgTable("customers", {
   industry: varchar("industry", { length: 100 }).notNull(),
   tier: varchar("tier", { length: 40 }).notNull().default("Enterprise"),
   status: varchar("status", { length: 40 }).notNull().default("Active"),
-  contactName: varchar("contact_name", { length: 120 }).notNull(),
-  contactEmail: varchar("contact_email", { length: 160 }).notNull(),
+  /** Kept in step with the customer's primary contact in customer_contacts (used by emails & CM reports). */
+  contactName: varchar("contact_name", { length: 120 }).notNull().default(""),
+  contactEmail: varchar("contact_email", { length: 160 }).notNull().default(""),
   contactPhone: varchar("contact_phone", { length: 50 }),
   address: text("address"),
-  notes: text("notes"),
   /**
    * The customer's logo as a PNG / JPEG data URL. Required for a new customer; reports (the CM
    * report's customer logo slot) are filled from it. Null on customers added before logos existed.
    */
   logo: text("logo"),
-  managerId: integer("manager_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Contacts recorded under a Customer (Customers & Partners → Customer → Contact tab). */
+export const customerContacts = pgTable("customer_contacts", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 120 }).notNull(),
+  email: varchar("email", { length: 160 }).notNull(),
+  phone: varchar("phone", { length: 50 }),
+  address: text("address"),
+  isPrimary: boolean("is_primary").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -110,42 +140,63 @@ export const businessPartners = pgTable("business_partners", {
   partnerType: varchar("partner_type", { length: 60 }).notNull(),
   tier: varchar("tier", { length: 40 }).notNull().default("Gold"),
   specialization: text("specialization").notNull(),
-  contactName: varchar("contact_name", { length: 120 }).notNull(),
-  contactEmail: varchar("contact_email", { length: 160 }).notNull(),
+  /** Kept in step with the partner's primary contact in partner_contacts. */
+  contactName: varchar("contact_name", { length: 120 }).notNull().default(""),
+  contactEmail: varchar("contact_email", { length: 160 }).notNull().default(""),
   contactPhone: varchar("contact_phone", { length: 50 }),
   escalationEmail: varchar("escalation_email", { length: 160 }),
   address: text("address"),
   status: varchar("status", { length: 32 }).notNull().default("Active"),
-  notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-/** Teams users are assigned to (Team page → Teams). */
+/** Contacts recorded under a Business Partner (Customers & Partners → Business Partner → Contact tab). */
+export const partnerContacts = pgTable("partner_contacts", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id")
+    .notNull()
+    .references(() => businessPartners.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 120 }).notNull(),
+  email: varchar("email", { length: 160 }).notNull(),
+  escalationEmail: varchar("escalation_email", { length: 160 }),
+  phone: varchar("phone", { length: 50 }),
+  isPrimary: boolean("is_primary").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Teams structured by Job Title hierarchy: BOD → GM → AGM → Manager → Leader → Members (`users.team_id`). */
 export const teams = pgTable("teams", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 100 }).notNull().unique(),
   description: text("description").notNull().default(""),
+  bodUserId: integer("bod_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  gmUserId: integer("gm_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  agmUserId: integer("agm_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  managerUserId: integer("manager_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  leaderUserId: integer("leader_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-/** Products (Products & Solutions → Products): the master list Service Numbers and targets point at. */
+/** Products (Products & Solutions → Products): master list with name, logo, description and status. */
 export const products = pgTable("products", {
   id: serial("id").primaryKey(),
-  /** SKU / License. */
-  sku: varchar("sku", { length: 48 }).notNull().unique(),
-  name: varchar("name", { length: 160 }).notNull(),
+  name: varchar("name", { length: 160 }).notNull().unique(),
   description: text("description").notNull().default(""),
+  /** Fixed 600 × 240 PNG / JPEG data URL, served via GET /api/products/:id/logo. */
+  logo: text("logo"),
   /** Active | Not Active */
   status: varchar("status", { length: 32 }).notNull().default("Active"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-/** Solutions (Products & Solutions → Solutions), each with its categories. */
+/** Solutions (Products & Solutions → Solutions), optionally under a parent Product, each with its categories. */
 export const solutions = pgTable("solutions", {
   id: serial("id").primaryKey(),
+  productId: integer("product_id").references(() => products.id, { onDelete: "set null" }),
   name: varchar("name", { length: 160 }).notNull().unique(),
   description: text("description").notNull().default(""),
   /** Active | EOL (End of Life) | EOS (End of Support) */
@@ -182,6 +233,8 @@ export const productTargets = pgTable(
     startDate: timestamp("start_date").notNull(),
     endDate: timestamp("end_date").notNull(),
     targetProductsIdr: rupiah("target_products_idr"),
+    /** Manual "Recognize - Product" Rupiah achievement; added to Recog Service Numbers' License prices. */
+    recognizedProductsIdr: bigint("recognized_products_idr", { mode: "number" }).default(0),
     targetServicesIdr: rupiah("target_services_idr"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

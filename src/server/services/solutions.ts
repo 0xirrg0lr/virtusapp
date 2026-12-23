@@ -1,8 +1,8 @@
-// Products & Solutions → Solutions: a solution (name, description, lifecycle status Active / EOL / EOS)
-// is saved first; its categories are then added to it. Service Numbers can name a solution and category.
+// Products & Solutions → Solutions: a solution (optional parent product, name, description,
+// lifecycle status Active / EOL / EOS) is saved first; its categories are then added to it.
 import { and, asc, eq, sql } from "drizzle-orm";
-import { db, serviceNumbers, solutionCategories, solutions } from "@/db";
-import { ApiError, definedFields, notFound, serialize } from "@/server/http";
+import { db, products, serviceNumbers, solutionCategories, solutions } from "@/db";
+import { ApiError, badRequest, definedFields, notFound, serialize } from "@/server/http";
 import type { SolutionItem } from "@/shared/types";
 import { solutionCreateSchema } from "@/shared/schemas";
 import type { z } from "zod";
@@ -15,9 +15,19 @@ function isUniqueViolation(err: unknown): boolean {
   return (e?.code ?? e?.cause?.code) === "23505";
 }
 
+async function ensureProduct(productId: number | null | undefined): Promise<void> {
+  if (!productId) return;
+  const [p] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId)).limit(1);
+  if (!p) throw badRequest("The chosen parent product no longer exists");
+}
+
 export async function listSolutions(): Promise<SolutionItem[]> {
   const [rows, categories, serviceCounts] = await Promise.all([
-    db.select().from(solutions).orderBy(asc(solutions.name)),
+    db
+      .select({ solution: solutions, productName: products.name })
+      .from(solutions)
+      .leftJoin(products, eq(solutions.productId, products.id))
+      .orderBy(asc(solutions.name)),
     db.select().from(solutionCategories).orderBy(asc(solutionCategories.name)),
     db
       .select({ solutionId: serviceNumbers.solutionId, count: sql<number>`count(*)::int` })
@@ -25,9 +35,10 @@ export async function listSolutions(): Promise<SolutionItem[]> {
       .groupBy(serviceNumbers.solutionId),
   ]);
   const services = new Map(serviceCounts.map((r) => [r.solutionId, r.count]));
-  return rows.map((s) =>
+  return rows.map(({ solution: s, productName }) =>
     serialize({
       ...s,
+      productName: productName ?? null,
       categories: categories.filter((c) => c.solutionId === s.id).map(({ id, name }) => ({ id, name })),
       serviceCount: services.get(s.id) ?? 0,
     })
@@ -41,9 +52,10 @@ export async function getSolution(id: number): Promise<SolutionItem> {
 }
 
 export async function createSolution(d: CreateInput): Promise<SolutionItem> {
+  await ensureProduct(d.productId);
   const [created] = await db
     .insert(solutions)
-    .values({ name: d.name, description: d.description, status: d.status })
+    .values({ productId: d.productId ?? null, name: d.name, description: d.description, status: d.status })
     .returning()
     .catch((err) => {
       throw isUniqueViolation(err) ? new ApiError(409, `Solution ${d.name} already exists`) : err;
@@ -52,9 +64,10 @@ export async function createSolution(d: CreateInput): Promise<SolutionItem> {
 }
 
 export async function updateSolution(id: number, d: Partial<CreateInput>): Promise<SolutionItem> {
+  if (d.productId !== undefined) await ensureProduct(d.productId);
   const [updated] = await db
     .update(solutions)
-    .set({ updatedAt: new Date(), ...definedFields(d, ["name", "description", "status"] as const) })
+    .set({ updatedAt: new Date(), ...definedFields(d, ["productId", "name", "description", "status"] as const) })
     .where(eq(solutions.id, id))
     .returning()
     .catch((err) => {

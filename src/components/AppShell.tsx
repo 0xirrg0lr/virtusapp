@@ -29,8 +29,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { NotificationBell } from "./NotificationBell";
+import { UserAvatar } from "./AvatarUpload";
 import { SHELL_NAVIGATE_EVENT, ShellContext } from "./shellContext";
-import { cn, getInitials } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
@@ -244,12 +245,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-expanded={menuOpen}
               className="flex items-center gap-2.5 h-10 pl-1.5 pr-2.5 rounded-md border border-[#C9D0D7] hover:bg-[#EEF1F4]"
             >
-              <span
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold text-white"
-                style={{ backgroundColor: user.avatarColor || "#334155" }}
-              >
-                {getInitials(user.name)}
-              </span>
+              <UserAvatar
+                id={user.id}
+                name={user.name}
+                avatarColor={user.avatarColor}
+                hasAvatar={user.hasAvatar}
+                updatedAt={user.updatedAt}
+                size="sm"
+              />
               <span className="hidden md:block text-left leading-tight max-w-[160px]">
                 <span className="block text-[12.5px] font-medium truncate">{user.name}</span>
                 <span className="block text-[10.5px] text-[#6B7280] truncate">{user.roleName}</span>

@@ -1,6 +1,7 @@
-// Products & Solutions → Targets: a product's target of the year in Rupiah, for Products (the License
-// price) and Services (Installation + Maintenance: PM + CM). Achievement = prices of the product's Recog
-// Service Numbers whose recognition date falls within the target's period.
+// Products & Solutions → Targets: a product's target of the year in Rupiah, for Products and Services.
+// Products achievement = manual "Recognize - Product" entered on the target + License prices of Recog
+// Service Numbers in the period. Services achievement = Installation + Maintenance (PM + CM) prices
+// of those Recog Service Numbers.
 import { and, asc, eq, inArray, isNotNull, ne, type SQL } from "drizzle-orm";
 import { db, productTargets, products, serviceNumbers, userProducts } from "@/db";
 import { ApiError, notFound, serialize } from "@/server/http";
@@ -21,7 +22,7 @@ export async function listTargets(productIds?: number[]): Promise<ProductTargetI
   const only = productIds ? inArray(productTargets.productId, productIds) : undefined;
   const [rows, recognized, assigned] = await Promise.all([
     db
-      .select({ target: productTargets, productName: products.name, productSku: products.sku })
+      .select({ target: productTargets, productName: products.name })
       .from(productTargets)
       .innerJoin(products, eq(productTargets.productId, products.id))
       .where(only)
@@ -32,16 +33,19 @@ export async function listTargets(productIds?: number[]): Promise<ProductTargetI
       .where(and(eq(serviceNumbers.recogStatus, "Recog"), isNotNull(serviceNumbers.recogDate), isNotNull(serviceNumbers.productId))),
     db.select({ productId: userProducts.productId, userId: userProducts.userId }).from(userProducts),
   ]);
-  return rows.map(({ target, productName, productSku }) => {
+  return rows.map(({ target, productName }) => {
     const from = day(target.startDate);
     const to = day(target.endDate);
     const inPeriod = recognized.filter((s) => s.productId === target.productId && day(s.recogDate!) >= from && day(s.recogDate!) <= to);
     const prices = inPeriod.map((s) => servicePrice(s));
+    const recognizedProductsIdr = target.recognizedProductsIdr ?? 0;
+    const serviceProductsIdr = prices.reduce((n, p) => n + p.products, 0);
     return serialize({
       ...target,
       productName,
-      productSku,
-      achievedProductsIdr: prices.reduce((n, p) => n + p.products, 0),
+      recognizedProductsIdr,
+      serviceProductsIdr,
+      achievedProductsIdr: recognizedProductsIdr + serviceProductsIdr,
       achievedServicesIdr: prices.reduce((n, p) => n + p.services, 0),
       recogServiceCount: inPeriod.length,
       userIds: assigned.filter((a) => a.productId === target.productId).map((a) => a.userId),
@@ -78,6 +82,7 @@ export async function createTarget(d: TargetInput): Promise<ProductTargetItem> {
       startDate: parseDateOrNull(d.startDate)!,
       endDate: parseDateOrNull(d.endDate)!,
       targetProductsIdr: d.targetProductsIdr,
+      recognizedProductsIdr: d.recognizedProductsIdr,
       targetServicesIdr: d.targetServicesIdr,
     })
     .returning();
@@ -95,6 +100,7 @@ export async function updateTarget(id: number, d: TargetInput): Promise<ProductT
       startDate: parseDateOrNull(d.startDate)!,
       endDate: parseDateOrNull(d.endDate)!,
       targetProductsIdr: d.targetProductsIdr,
+      recognizedProductsIdr: d.recognizedProductsIdr,
       targetServicesIdr: d.targetServicesIdr,
       updatedAt: new Date(),
     })

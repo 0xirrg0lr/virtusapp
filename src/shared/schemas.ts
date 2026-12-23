@@ -34,6 +34,8 @@ import {
   CM_OPTIONS,
   SESSION_TIMEOUT_OPTIONS,
   MAX_LOGO_CHARS,
+  MAX_AVATAR_CHARS,
+  JOB_TITLE_TIERS,
   LICENSE_MAX_QTY,
   LICENSE_TYPES,
 } from "./constants";
@@ -163,34 +165,64 @@ export const logoSchema = z
   .max(MAX_LOGO_CHARS, "The logo picture is too large: use a smaller one (under 1 MB)")
   .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/, "The logo must be a PNG or JPEG picture");
 
+/** Optional logo (e.g. Product logo) — PNG or JPEG data URL, or null to clear. */
+export const optionalLogoSchema = z
+  .string()
+  .max(MAX_LOGO_CHARS, "The logo picture is too large: use a smaller one (under 1 MB)")
+  .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/, "The logo must be a PNG or JPEG picture")
+  .nullable()
+  .optional();
+
+/** Optional user profile picture — PNG or JPEG data URL, or null to clear. */
+export const avatarSchema = z
+  .string()
+  .max(MAX_AVATAR_CHARS, "The profile picture is too large: choose a smaller image")
+  .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/, "Profile picture must be a PNG or JPEG image")
+  .nullable()
+  .optional();
+
 export const customerCreateSchema = z.object({
   name: z.string().trim().min(2).max(160),
   industry: z.string().min(2).max(100),
   tier: z.enum(CUSTOMER_TIERS).default("Enterprise"),
   status: z.enum(CUSTOMER_STATUSES).default("Active"),
-  contactName: z.string().min(2).max(120),
-  contactEmail: z.string().email(),
-  contactPhone: z.string().optional().nullable(),
-  address: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
-  managerId: z.number().int().positive().optional().nullable(),
+  /** Optional on create (contacts are managed on the Contact tab; if given on create, added as the primary contact). */
+  contactName: z.string().trim().max(120).optional().nullable(),
+  contactEmail: z.string().trim().email().optional().nullable().or(z.literal("")),
+  contactPhone: z.string().trim().max(50).optional().nullable(),
+  address: z.string().trim().max(1000).optional().nullable(),
   /** Required for a new customer; when editing it can be replaced but not removed. */
   logo: logoSchema,
 });
 
+export const customerContactSchema = z.object({
+  name: z.string().trim().min(2, "Enter the contact name").max(120),
+  email: z.string().trim().email("Enter a valid email address").max(160),
+  phone: z.string().trim().max(50).optional().nullable(),
+  address: z.string().trim().max(1000).optional().nullable(),
+  isPrimary: z.boolean().default(false),
+});
+
 export const partnerCreateSchema = z.object({
   name: z.string().trim().min(2).max(160),
-  partnerType: z.enum(PARTNER_TYPES)
-    .default("Vendor / Principal"),
+  partnerType: z.enum(PARTNER_TYPES).default("Vendor / Principal"),
   tier: z.enum(PARTNER_TIERS).default("Gold"),
   specialization: z.string().min(2),
-  contactName: z.string().min(2).max(120),
-  contactEmail: z.string().email(),
-  contactPhone: z.string().optional().nullable(),
-  escalationEmail: z.string().email().optional().nullable().or(z.literal("")),
-  address: z.string().optional().nullable(),
+  /** Optional on create (contacts are managed on the Contact tab; if given on create, added as the primary contact). */
+  contactName: z.string().trim().max(120).optional().nullable(),
+  contactEmail: z.string().trim().email().optional().nullable().or(z.literal("")),
+  contactPhone: z.string().trim().max(50).optional().nullable(),
+  escalationEmail: z.string().trim().email().optional().nullable().or(z.literal("")),
+  address: z.string().trim().max(1000).optional().nullable(),
   status: z.enum(PARTNER_STATUSES).default("Active"),
-  notes: z.string().optional().nullable(),
+});
+
+export const partnerContactSchema = z.object({
+  name: z.string().trim().min(2, "Enter the contact name").max(120),
+  email: z.string().trim().email("Enter a valid email address").max(160),
+  escalationEmail: z.string().trim().email("Enter a valid escalation email").max(160).optional().nullable().or(z.literal("")),
+  phone: z.string().trim().max(50).optional().nullable(),
+  isPrimary: z.boolean().default(false),
 });
 
 const contractDate = z
@@ -234,16 +266,17 @@ export const serviceCreateSchema = z.object({
   notes: z.string().optional().nullable(),
 });
 
-/** Products & Solutions → Products: SKU / License, name, description, status. */
+/** Products & Solutions → Products: name, logo, description, status. */
 export const productCreateSchema = z.object({
-  sku: z.string().trim().min(2).max(48),
   name: z.string().trim().min(2).max(160),
   description: z.string().trim().max(5000).default(""),
   status: z.enum(PRODUCT_STATUSES).default("Active"),
+  logo: optionalLogoSchema,
 });
 
-/** Products & Solutions → Solutions (categories are added once the solution is saved). */
+/** Products & Solutions → Solutions: optional parent product, name, description, status. */
 export const solutionCreateSchema = z.object({
+  productId: z.number().int().positive().optional().nullable(),
   name: z.string().trim().min(2).max(160),
   description: z.string().trim().max(5000).default(""),
   status: z.enum(SOLUTION_STATUSES).default("Active"),
@@ -261,6 +294,7 @@ export const productTargetSchema = z
     startDate: contractDate,
     endDate: contractDate,
     targetProductsIdr: z.number().int().min(0).default(0),
+    recognizedProductsIdr: z.number().int().min(0).default(0),
     targetServicesIdr: z.number().int().min(0).default(0),
   })
   .refine((t) => new Date(t.endDate).getTime() >= new Date(t.startDate).getTime(), {
@@ -268,9 +302,21 @@ export const productTargetSchema = z
     path: ["endDate"],
   });
 
+export const jobTitleSchema = z.object({
+  name: z.string().trim().min(2, "Enter the job title").max(120),
+  hierarchyTier: z.enum(JOB_TITLE_TIERS).default("Member"),
+});
+
 export const teamSchema = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(2000).default(""),
+  bodUserId: z.number().int().positive().optional().nullable(),
+  gmUserId: z.number().int().positive().optional().nullable(),
+  agmUserId: z.number().int().positive().optional().nullable(),
+  managerUserId: z.number().int().positive().optional().nullable(),
+  leaderUserId: z.number().int().positive().optional().nullable(),
+  /** Regular members belonging to this team (`users.team_id`). */
+  memberIds: z.array(z.number().int().positive()).max(500).optional(),
 });
 
 export const eventCreateSchema = z.object({
@@ -294,10 +340,11 @@ export const userCreateSchema = z.object({
   name: z.string().min(2).max(120),
   email: z.string().email(),
   password: z.string().min(6),
-  jobTitle: z.string().min(2).max(120),
-  department: z.string().min(2).max(100).default("Managed Services"),
+  jobTitle: z.string().trim().min(2).max(120),
+  department: z.string().trim().min(2).max(120).optional(),
   phone: z.string().optional().nullable(),
   avatarColor: z.string().default("#18181A"),
+  avatar: avatarSchema,
   availability: z.enum(AVAILABILITIES).default("Online"),
   isActive: z.boolean().default(true),
   roleId: z.number().int().positive(),
@@ -314,9 +361,10 @@ export const roleCreateSchema = z.object({
 
 export const userUpdateSchema = z.object({
   name: z.string().min(2).max(120).optional(),
-  jobTitle: z.string().min(2).max(120).optional(),
-  department: z.string().min(2).max(100).optional(),
+  jobTitle: z.string().trim().min(2).max(120).optional(),
+  department: z.string().trim().min(2).max(120).optional(),
   phone: z.string().optional().nullable(),
+  avatar: avatarSchema,
   availability: z.enum(AVAILABILITIES).optional(),
   isActive: z.boolean().optional(),
   roleId: z.number().int().positive().optional(),
@@ -411,10 +459,12 @@ export const pocDecideSchema = z
   });
 
 // Profile (self-service)
-export const profileNameSchema = z.object({
-  firstName: z.string().trim().min(1, "First name is required").max(60),
-  lastName: z.string().trim().max(60).default(""),
+export const profileUpdateSchema = z.object({
+  firstName: z.string().trim().min(1, "First name is required").max(60).optional(),
+  lastName: z.string().trim().max(60).optional(),
+  avatar: avatarSchema,
 });
+export const profileNameSchema = profileUpdateSchema;
 
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
