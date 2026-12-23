@@ -6,7 +6,7 @@ Full-stack operational workspace for Managed Service Teams, powered by **Next.js
 
 ## Included Capabilities
 
-- **Executive Dashboard**: Open CM / PM / Implementation / POC boxes, this year's **Products and Services targets** and **Recog / Not Recog** boxes, **Recog vs Not Recog** service prices, **Target Product & Services** (each product's target of the year against what is recognized), weekly workload paired bar chart, active incidents, upcoming PM schedules, and alert dispatch stream.
+- **Executive Dashboard**: Open CM / PM / Implementation / POC boxes, this year's **Products and Services targets** and **Recog / Not Recog** boxes (color-coded by achievement: `< 50%` red, `50%–99%` orange, `≥ 100%` green), **Overview** stacked bar charts by assigned PIC (Implementation Status, POC Status, Preventive Maintenance, and Corrective Maintenance), **Target Product & Services** (each product's target of the year against what is recognized), active incidents, upcoming PM schedules, and alert dispatch stream.
 - **Corrective Maintenance**: One record per Service Number (created from it) with tabs **General Info | CM 1 … N** (N = the service's CM amount; with CM Option *Unlimited* a new tab appears for each ticket logged). Each tab is an incident (`Reported` -> `Diagnosing` -> `In Repair` -> `Resolved` -> `Closed`) with severity, SLA countdown, root cause, resolution and activity history; a tab opens once the one before it is resolved or closed.
 - **Preventive Maintenance**: One record per Service Number with tabs **General Info | Preventive 1 … N** (N = the PM amount): visits planned evenly over the contract, inspection checklists, completion reports; a visit opens once the one before it is completed.
 - **Implementation Status**: Project rollout tracking (`Kickoff` -> `Configuration` -> `UAT / Staging` -> `Go-Live`), completion percentage, milestones, and blocker tracking.
@@ -382,7 +382,7 @@ General Info | CM 1 | CM 2 | CM 3 | CM 4        (Preventive 1 … N on a Prevent
 ## Pipeline workflow
 
 - Deals move **Contacted → Negotiation → Offer Sent → Deal Closed** with a deal value (IDR), win probability, expected close date, customer, partner, product and owner. Closing a deal sets the probability to 100%.
-- The Dashboard shows **Pipeline by stage**, Reports the **Pipeline Revenue Forecast** (and a pipeline section in the CSV); the email digest includes the closed pipeline value.
+- Reports shows the **Pipeline Revenue Forecast** (and a pipeline section in the CSV); the email digest includes the closed pipeline value.
 - A POC decided as **Success** can create its deal directly. Deleted deals go to the Recycle Bin.
 - Permissions: `pipeline:read` / `pipeline:write` / `pipeline:delete` (Service Manager and Account Lead read + write, Viewer read).
 
@@ -392,7 +392,7 @@ General Info | CM 1 | CM 2 | CM 3 | CM 4        (Preventive 1 … N on a Prevent
 - **Solutions:** Solution, Description, Status **Active / EOL / EOS**. Once saved, add its **Categories** (renamed or deleted inline; a Service Number keeps its solution when its category is deleted).
 - **Targets** (one per product and year): Year, Start – End date (whole calendar year by default), **Target of the year – Products** and **– Services**, in Rupiah. What is reached comes from the product's Service Numbers marked **Recog** whose Recog Date falls in the period: the **License** price (entered on the Service Number with its License Type and Qty) counts toward Products, the **Installation** and **Maintenance** (PM + CM) prices toward Services. The Targets tab lists every product's targets with progress bars.
 - **Teams** (Team → Teams): name and description. Each user has one **Team** and a **Product Assigned** list (Team → Members → open a user). Deleting a team leaves its members without a team.
-- **Dashboard:** **Recog vs Not Recog** totals of the Service Numbers' prices, and the **Target Product & Services** tab: targets of the chosen year with progress, totals for Products and Services. People see the targets of the products assigned to them; with `dashboard:all_targets` (Super Admin, Service Manager) they see every product's, and can filter by user and team.
+- **Dashboard:** the **Recog `<year>`** / **Not Recog** boxes (with achievement color coding against the year's combined targets), and the **Target Product & Services** tab: targets of the chosen year with progress, totals for Products and Services. People see the targets of the products assigned to them; with `dashboard:all_targets` (Super Admin, Service Manager) they see every product's, and can filter by user and team.
 - Permissions: `products:read` / `products:write` / `products:delete` cover products, solutions and targets; teams need `users:manage`.
 
 ## Sessions & confirmations

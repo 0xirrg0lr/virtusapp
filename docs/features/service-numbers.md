@@ -146,8 +146,7 @@ Other "expiring" windows exist elsewhere and are **not** the same as the status 
 ## Recog (revenue recognition)
 
 Set by hand per service: **Not Recog** (default) or **Recog** + Recog Date. Used by:
-- Dashboard → *Recog vs Not Recog* and the *Recog <year>* / *Not Recog* boxes: count and total of each group,
-  split into Products (License) and Services (Installation + Maintenance).
+- Dashboard → the *Recog <year>* / *Not Recog* boxes: count and total of each group (with *Recog <year>* color-coded against the combined Products + Services target of the year).
 - Product targets: a target is reached by the prices of the product's **Recog** services whose Recog Date
   falls within the target period (see [Products & Targets](products-targets-teams.md#targets)).
 - Status: a Recog service is **Closed**, and all its Corrective / Preventive records become **PO/Closed**

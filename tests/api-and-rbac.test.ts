@@ -1520,16 +1520,21 @@ test("Products & Solutions, Targets, Teams, Recog: achievement and who sees whic
 
   // ---- Dashboard: Recog vs Not Recog, and targets by who is asking ----
   type Split = { count: number; totalIdr: number; productsIdr: number; servicesIdr: number };
+  type PicRow = { pic: string; total: number; open: number; done: number };
   type Dash = {
     year: number;
     metrics: Record<string, number>;
     recognition: { recog: Split; notRecog: Split; recogThisYear: Split };
     targets: { all: boolean; items: Target[] };
+    byPic: Record<"implementations" | "poc" | "preventive" | "corrective", PicRow[]>;
   };
   const adminDash = (await api("/api/dashboard", {}, adminCookie)).json as Dash;
   assert.equal(adminDash.year, new Date().getFullYear());
   for (const key of ["openCorrective", "activePm", "overduePm", "activeImplementations", "lateImplementations", "activePocs", "overduePocs"]) {
     assert.equal(typeof adminDash.metrics[key], "number", `metrics.${key}`);
+  }
+  for (const key of ["implementations", "poc", "preventive", "corrective"] as const) {
+    assert.ok(Array.isArray(adminDash.byPic[key]), `byPic.${key} is an array`);
   }
   // S1 (Recog this year) counts in Recog this year; S3 (Recog last year) only in Recog overall
   assert.ok(adminDash.recognition.recogThisYear.count >= 1);

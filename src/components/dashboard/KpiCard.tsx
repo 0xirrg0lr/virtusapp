@@ -1,13 +1,22 @@
 import React from "react";
 import Link from "next/link";
 
-type Tone = "good" | "bad" | "warn" | "neutral";
+type Tone = "good" | "bad" | "warn" | "orange" | "neutral";
 
 const TONE: Record<Tone, string> = {
   good: "text-[#15803D]",
   bad: "text-[#D92023]",
   warn: "text-[#B45309]",
+  orange: "text-[#EA580C]",
   neutral: "text-[#6B7280]",
+};
+
+const VALUE_TONE: Record<Tone, string> = {
+  good: "text-[#15803D]",
+  bad: "text-[#D92023]",
+  warn: "text-[#B45309]",
+  orange: "text-[#EA580C]",
+  neutral: "text-[#2B3036]",
 };
 
 export interface Kpi {
@@ -15,6 +24,8 @@ export interface Kpi {
   value: React.ReactNode;
   note?: string;
   tone?: Tone;
+  /** Optional tone for the main figure (defaults to dark neutral text). */
+  valueTone?: Tone;
   /** Page the box opens; or `onClick` (e.g. switch the dashboard tab). */
   href?: string;
   onClick?: () => void;
@@ -36,7 +47,9 @@ export function KpiStrip({ items }: { items: Kpi[] }) {
           const body = (
             <>
               <div className="text-[12.5px] text-[#4B5563]">{k.label}</div>
-              <div className="mt-1 text-[26px] leading-tight font-semibold tabular-nums text-[#2B3036] break-words">{k.value}</div>
+              <div className={`mt-1 text-[26px] leading-tight font-semibold tabular-nums break-words ${VALUE_TONE[k.valueTone ?? "neutral"]}`}>
+                {k.value}
+              </div>
               <div className={`mt-0.5 text-[12px] min-h-4 ${TONE[k.tone ?? "neutral"]}`}>{k.note ?? ""}</div>
             </>
           );

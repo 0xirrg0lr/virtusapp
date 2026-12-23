@@ -92,7 +92,7 @@ product, owner (defaults to the creator).
   explicitly on update).
 - Pipeline has comments (simple notes thread) but **no** automatic emails or Activity History entries.
 - Grid actions: New, Open, **Advance** (next stage), Delete, *My Items* (owner = me), stage filter.
-- Dashboard *Pipeline by stage*, Reports *Pipeline Revenue Forecast* and a pipeline section in the CSV
+- Reports *Pipeline Revenue Forecast* and a pipeline section in the CSV
   export; the email digest includes closed pipeline value.
 - A POC decided as Success can create its deal directly.
 

@@ -18,6 +18,7 @@ import {
   preventiveMaintenances,
   products,
   serviceNumbers,
+  users,
 } from "@/db";
 import { serialize } from "@/server/http";
 
@@ -39,6 +40,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     custRows,
     partnerRows,
     productRows,
+    userRows,
     eventRows,
     alertLogs,
   ] = await Promise.all([
@@ -51,6 +53,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     db.select({ id: customers.id, name: customers.name }).from(customers),
     db.select().from(businessPartners),
     db.select().from(products),
+    db.select({ id: users.id, name: users.name }).from(users),
     db.select().from(events).orderBy(events.nextRunAt),
     db.select().from(emailAlertLogs).orderBy(desc(emailAlertLogs.sentAt)).limit(6),
   ]);
@@ -113,6 +116,51 @@ export async function getDashboard(user: AuthenticatedUser) {
   const incidentsByCustomer = [...incidentMap.values()]
     .sort((a, b) => b.total - a.total || a.customer.localeCompare(b.customer))
     .slice(0, 6);
+
+  // Per-PIC breakdown (Open vs Done) for the Dashboard Overview charts.
+  // Falls back to the Service Number's PIC when an item has no direct lead/assignee.
+  const userName = new Map(userRows.map((u) => [u.id, u.name]));
+  const servicePic = new Map(srvRows.map((s) => [s.id, s.picUserId]));
+  const groupByPic = <T,>(
+    rows: T[],
+    picIdOf: (row: T) => number | null | undefined,
+    isOpen: (row: T) => boolean
+  ) => {
+    const map = new Map<string, { pic: string; total: number; open: number; done: number }>();
+    for (const row of rows) {
+      const picId = picIdOf(row);
+      const pic = (picId && userName.get(picId)) || "Unassigned";
+      const entry = map.get(pic) ?? { pic, total: 0, open: 0, done: 0 };
+      entry.total += 1;
+      if (isOpen(row)) entry.open += 1;
+      else entry.done += 1;
+      map.set(pic, entry);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total || a.pic.localeCompare(b.pic));
+  };
+
+  const byPic = {
+    implementations: groupByPic(
+      impRows,
+      (i) => i.leadUserId ?? (i.serviceNumberId ? servicePic.get(i.serviceNumberId) : null),
+      (i) => i.status !== "Go-Live"
+    ),
+    poc: groupByPic(
+      pocRows,
+      (p) => p.leadUserId,
+      (p) => !isPocFinished(p.outcome)
+    ),
+    preventive: groupByPic(
+      pmRows.filter((p) => currentPm.has(p.id) || p.status === "Completed"),
+      (p) => p.assigneeId ?? (p.serviceNumberId ? servicePic.get(p.serviceNumberId) : null),
+      (p) => currentPm.has(p.id)
+    ),
+    corrective: groupByPic(
+      cmRows,
+      (c) => c.assigneeId ?? (c.serviceNumberId ? servicePic.get(c.serviceNumberId) : null),
+      (c) => !isCorrectiveDone(c.status)
+    ),
+  };
 
   // Upcoming workload: next 12 weeks, bucketed by week (Monday start)
   const WEEKS = 12;
@@ -197,6 +245,7 @@ export async function getDashboard(user: AuthenticatedUser) {
     pipelineByStage,
     recognition,
     targets: { all: allTargets, items: await targetsPromise },
+    byPic,
     incidentsByCustomer,
     upcomingWorkload,
     recentCorrective: cmRows.slice(0, 4),
