@@ -62,7 +62,9 @@ unclipped. Use `rounded-md` / `rounded-lg` for new UI rather than `rounded-sm` o
 
 The sidebar (`AppShell.tsx`) is one work group plus an *Administration* group (User Management, Settings,
 Recycle Bin). It can be collapsed (`localStorage["virtus.sidebarCollapsed"]`) and becomes a drawer below
-1024 px. The top bar holds the notification bell and the user menu (Profile, Sign out).
+1024 px with a matching white header strip showing the Virtus logo (`/images/virtus-logo-full.png`) and close
+button above the navy navigation list. The top bar holds the Virtus logo, notification bell, and user menu
+(Profile, Sign out).
 
 ## Shared UI components
 

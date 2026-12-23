@@ -300,14 +300,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute top-0 bottom-0 left-0 w-[264px] max-w-[84vw] bg-[#0D3461] px-3 py-4 overflow-y-auto shadow-xl">
-            <div className="flex items-center justify-between px-2 mb-5">
-              <span className="text-white text-[15px] font-semibold">VirtusMS</span>
-              <button onClick={() => setMobileOpen(false)} aria-label="Close navigation" className="p-1.5 text-white/75 hover:text-white">
+          <aside className="absolute top-0 bottom-0 left-0 w-[264px] max-w-[84vw] flex flex-col bg-[#0D3461] shadow-xl">
+            <div className="h-14 shrink-0 bg-white border-b border-[#D9DEE3] px-4 flex items-center justify-between gap-2">
+              <Link
+                href="/"
+                onClick={() => {
+                  setMobileOpen(false);
+                  announceNavigation();
+                }}
+                className="flex items-center min-w-0"
+                aria-label="Virtus home"
+              >
+                <Image
+                  src="/images/virtus-logo-full.png"
+                  alt="Virtus — a member of CTI Group"
+                  width={560}
+                  height={193}
+                  className="h-9 w-auto object-contain"
+                />
+              </Link>
+              <button
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close navigation"
+                className="w-9 h-9 rounded-md flex items-center justify-center text-[#4B5563] hover:bg-[#EEF1F4] hover:text-[#2B3036] shrink-0"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {renderNav(false)}
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 py-4">{renderNav(false)}</div>
           </aside>
         </div>
       )}
