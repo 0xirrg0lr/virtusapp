@@ -40,7 +40,7 @@ unclipped. Use `rounded-md` / `rounded-lg` for new UI rather than `rounded-sm` o
 
 | Route | File | Main API calls | Sidebar permission |
 |---|---|---|---|
-| `/login` | `app/login/page.tsx` | `POST /api/auth/login` | public |
+| `/login` | `app/login/page.tsx` (centered `/images/login-hero.jpg` background) | `POST /api/auth/login` | public |
 | `/` Dashboard | `app/page.tsx` | `GET /api/dashboard` | `dashboard:read` |
 | `/corrective` | `app/corrective/page.tsx` | `GET …/corrective/records` | `maintenance:read` |
 | `/corrective/[id]` | `app/corrective/[id]/page.tsx` → `RecordPage kind="corrective"` | `GET …/corrective/records/:id` + ticket endpoints | |

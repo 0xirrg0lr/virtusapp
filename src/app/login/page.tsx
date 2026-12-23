@@ -76,14 +76,14 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#FFFFFF]">
       {/* Mobile Compact Hero Strip */}
-      <div className="lg:hidden relative h-44 w-full overflow-hidden bg-[#18181B]">
+      <div className="lg:hidden relative h-48 sm:h-56 w-full overflow-hidden bg-[#18181B]">
         <Image
-          src="/images/office-lobby.png"
-          alt="Virtus Technology Indonesia Office Lobby"
+          src="/images/login-hero.jpg"
+          alt="Virtus Technology Indonesia Kick Off 2026"
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-[49%_58%]"
         />
       </div>
 
@@ -241,15 +241,15 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right Column: Full-Bleed Office Lobby */}
+      {/* Right Column: Centered Full-Bleed Login Background */}
       <div className="hidden lg:block lg:col-span-7 relative overflow-hidden bg-[#18181B]">
         <Image
-          src="/images/office-lobby.png"
-          alt="Virtus Technology Indonesia Office Lobby"
+          src="/images/login-hero.jpg"
+          alt="Virtus Technology Indonesia Kick Off 2026"
           fill
           priority
           sizes="(min-width: 1024px) 58vw, 100vw"
-          className="object-cover object-center"
+          className="object-cover object-[49%_55%]"
         />
       </div>
     </div>
